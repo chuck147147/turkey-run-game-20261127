@@ -14,7 +14,7 @@ class Game {
     try { this.best = Math.max(0, Number(localStorage.getItem('gobble-dash-best')) || 0); } catch { /* Storage is optional. */ }
     this.resize(); window.addEventListener('resize', () => { this.resize(); this.draw(); });
     const shot = query.get('shot');
-    if (['start', 'play', 'kitchen', 'end'].includes(shot)) {
+    if (['start', 'play', 'barn', 'kitchen', 'end'].includes(shot)) {
       this.state = stageShot(shot, this.world); this.best = this.world.score;
       this.draw(); this.announce(); return; // A deterministic single frame: no RAF is scheduled.
     }

@@ -1,6 +1,7 @@
 import { WIDTH, HEIGHT, GROUND, PALETTE as P, TUNING, clamp } from './config.js';
 import { drawTurkey } from './turkey.js';
 import { drawFarmer } from './farmer.js';
+import { art, drawPlate, drawCover } from './art.js';
 
 export class Renderer {
   constructor(canvas) { this.canvas = canvas; this.ctx = canvas.getContext('2d'); }
@@ -16,6 +17,14 @@ export class Renderer {
   }
   background(world, woods = false) {
     const c = this.ctx, stage = woods ? 'WOODS' : world.stage.name, scroll = world.turkey.x, time = world.time;
+    const plateName = woods ? 'woods' : world.stage.name.toLowerCase();
+    if (drawPlate(c, plateName, scroll, WIDTH, HEIGHT)) {
+      for (let i = 0; i < 32; i++) {
+        const leafX = (i * 171 + time * (16 + i % 5)) % WIDTH, leafY = 155 + (i * 63 + time * 13) % 370;
+        c.save(); c.translate(leafX, leafY); c.rotate(time + i); this.oval(0, 0, stage === 'FARMYARD' || woods ? 7 : 2, 3, i % 2 ? '#e9b75d88' : '#ba613c99'); c.restore();
+      }
+      return;
+    }
     const gradient = c.createLinearGradient(0, 0, 0, GROUND);
     gradient.addColorStop(0, stage === 'FARMYARD' ? '#9b7e99' : stage === 'BARN' ? '#382c39' : stage === 'WOODS' ? '#46665b' : '#b46f45');
     gradient.addColorStop(1, stage === 'FARMYARD' ? '#f2ba89' : stage === 'BARN' ? '#8f513d' : stage === 'WOODS' ? '#b7b57c' : '#f4ca82');
@@ -118,8 +127,9 @@ export class Renderer {
     this.box(1025, 646, 222, 49, '#f2b441', 12); this.text('SHIFT / X  DASH', 1136, 676, 18, P.ink, 'center');
   }
   title(world) {
-    this.background(world);
-    this.box(48, 42, 1184, 614, '#30232aee', 26);
+    const covered = drawCover(this.ctx, WIDTH, HEIGHT);
+    if (!covered) this.background(world);
+    this.box(48, 42, 1184, 614, covered ? '#30232ad9' : '#30232aee', 26);
     this.text('A THANKSGIVING GETAWAY', 640, 95, 17, P.gold, 'center');
     const c = this.ctx; c.save(); c.translate(640, 204); c.rotate(-0.025); c.strokeStyle = '#a63d2f'; c.lineWidth = 12; c.font = '900 112px "Trebuchet MS", sans-serif'; c.textAlign = 'center'; c.strokeText('GOBBLE DASH', 0, 0); c.fillStyle = P.gold; c.fillText('GOBBLE DASH', 0, 0); c.restore();
     this.text('The Great Turkey Escape', 640, 259, 30, P.cream, 'center');

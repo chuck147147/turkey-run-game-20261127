@@ -14,6 +14,7 @@ export function stageShot(name, world) {
   for (let i = 0; i < steps && !world.result; i++) {
     world.update(STEP, autopilot(world, name === 'end' ? 0.015 : 0.38));
     if (name === 'play' && world.time >= 20) break;
+    if (name === 'barn' && world.distance >= 450) break;
     if (name === 'kitchen' && world.distance >= 700) break;
   }
   return world.result ? 'OVER' : 'PLAY';

@@ -1,4 +1,5 @@
 import { GROUND, PALETTE as P, TUNING as T } from './config.js';
+import { art } from './art.js';
 export class Turkey {
   constructor() {
     this.x = 0; this.y = 0; this.vy = 0; this.speed = T.baseSpeed;
@@ -30,6 +31,23 @@ export function drawTurkey(ctx, turkey, x, time, scale = 1, panic = false) {
   ctx.lineWidth = 3; ctx.strokeStyle = P.ink;
   const oval = (x, y, rx, ry, color, rotation = 0) => { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rotation, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill(); ctx.stroke(); };
   if (turkey.hidden) { oval(-12, -52, 8, 31, P.gold, -0.5); ctx.restore(); ctx.globalAlpha = 1; return; }
+  if (art.turkey) {
+    ctx.save();
+    try {
+      ctx.scale(1 + turkey.squash, turkey.duck ? 0.62 : 1 - turkey.squash);
+      if (turkey.y === 0) ctx.translate(0, Math.sin(time * 20) * 2);
+      ctx.rotate(Math.max(-0.30, Math.min(0.32, -turkey.vy * 0.00035)) + (turkey.dashTime ? -0.07 : 0));
+      const img = art.turkey, box = art.turkeyBox;
+      const width = img.naturalWidth || img.width, height = img.naturalHeight || img.height;
+      const sx = box.x * width, sy = box.y * height, sw = box.w * width, sh = box.h * height;
+      const dh = 118, dw = dh * sw / sh;
+      ctx.drawImage(img, sx, sy, sw, sh, -dw * 0.46, -dh, dw, dh);
+      ctx.restore(); ctx.restore(); ctx.globalAlpha = 1; return;
+    } catch {
+      ctx.restore();
+      art.turkey = null;
+    }
+  }
   ctx.scale(1 + turkey.squash, turkey.duck ? 0.58 : 1 - turkey.squash);
   const bob = turkey.y === 0 ? Math.sin(time * 20) * 2 : 0; ctx.translate(0, bob);
   for (let i = 0; i < 7; i++) {
