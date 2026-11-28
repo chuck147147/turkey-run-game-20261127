@@ -2,6 +2,8 @@ const images = new Map();
 const flipped = new Map();
 const fallbackBox = { x: 37 / 1024, y: 102 / 1024, w: 942 / 1024, h: 823 / 1024 };
 const farmerFallbackBox = { x: 0, y: 399 / 2048, w: 1, h: 1252 / 2048 };
+const bushFallbackBox = { x: 7 / 1024, y: 55 / 683, w: 1014 / 1024, h: 565 / 683 };
+const haybaleFallbackBox = { x: 4 / 1024, y: 148 / 1024, w: 1005 / 1024, h: 745 / 1024 };
 
 export const art = {
   ready: name => images.has(name),
@@ -10,6 +12,10 @@ export const art = {
   turkeyBox: null,
   farmer: null,
   farmerBox: null,
+  bush: null,
+  bushBox: null,
+  haybale: null,
+  haybaleBox: null,
 };
 
 function canvasFor(w, h) {
@@ -116,6 +122,33 @@ load('farmer', 'farmer.webp', img => {
   const keyed = keyImage(img);
   art.farmer = keyed; art.farmerBox = keyed.alphaBox; images.set('farmer', keyed);
 }, fallbackFarmer);
+function fallbackBush() {
+  load('bush', 'bush-keyed.webp', img => {
+    art.bush = img; art.bushBox = bushFallbackBox; images.set('bush', img);
+  }, () => { art.bush = null; art.bushBox = null; images.delete('bush'); });
+}
+load('bush', 'bush.webp', img => {
+  const keyed = keyImage(img);
+  art.bush = keyed; art.bushBox = keyed.alphaBox; images.set('bush', keyed);
+}, fallbackBush);
+function fallbackHaybale() {
+  load('haybale', 'haybale-keyed.webp', img => {
+    art.haybale = img; art.haybaleBox = haybaleFallbackBox; images.set('haybale', img);
+  }, () => { art.haybale = null; art.haybaleBox = null; images.delete('haybale'); });
+}
+load('haybale', 'haybale.webp', img => {
+  const keyed = keyImage(img);
+  art.haybale = keyed; art.haybaleBox = keyed.alphaBox; images.set('haybale', keyed);
+}, fallbackHaybale);
+
+export function drawSprite(ctx, img, box, cx, bottom, w, h) {
+  if (!img || !box) return false;
+  try {
+    const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+    ctx.drawImage(img, box.x * iw, box.y * ih, box.w * iw, box.h * ih, cx - w / 2, bottom - h, w, h);
+    return true;
+  } catch { return false; }
+}
 
 export function drawPlate(ctx, name, scrollX, W, H) {
   if (!art.ready(name) || !flipped.has(name)) return false;
