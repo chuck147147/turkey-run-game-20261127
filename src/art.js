@@ -4,6 +4,8 @@ const fallbackBox = { x: 37 / 1024, y: 102 / 1024, w: 942 / 1024, h: 823 / 1024 
 const farmerFallbackBox = { x: 0, y: 399 / 2048, w: 1, h: 1252 / 2048 };
 const bushFallbackBox = { x: 7 / 1024, y: 55 / 683, w: 1014 / 1024, h: 565 / 683 };
 const haybaleFallbackBox = { x: 4 / 1024, y: 148 / 1024, w: 1005 / 1024, h: 745 / 1024 };
+const cornFallbackBox = { x: 9 / 1024, y: 0, w: 1010 / 1024, h: 1022 / 1024 };
+const knifeFallbackBox = { x: 15 / 1024, y: 5 / 683, w: 979 / 1024, h: 664 / 683 };
 
 export const art = {
   ready: name => images.has(name),
@@ -16,6 +18,10 @@ export const art = {
   bushBox: null,
   haybale: null,
   haybaleBox: null,
+  corn: null,
+  cornBox: null,
+  knife: null,
+  knifeBox: null,
 };
 
 function canvasFor(w, h) {
@@ -140,6 +146,25 @@ load('haybale', 'haybale.webp', img => {
   const keyed = keyImage(img);
   art.haybale = keyed; art.haybaleBox = keyed.alphaBox; images.set('haybale', keyed);
 }, fallbackHaybale);
+
+function fallbackCorn() {
+  load('corn', 'corn-keyed.webp', img => {
+    art.corn = img; art.cornBox = cornFallbackBox; images.set('corn', img);
+  }, () => { art.corn = null; art.cornBox = null; images.delete('corn'); });
+}
+load('corn', 'corn.webp', img => {
+  const keyed = keyImage(img);
+  art.corn = keyed; art.cornBox = keyed.alphaBox; images.set('corn', keyed);
+}, fallbackCorn);
+function fallbackKnife() {
+  load('knife', 'knife-keyed.webp', img => {
+    art.knife = img; art.knifeBox = knifeFallbackBox; images.set('knife', img);
+  }, () => { art.knife = null; art.knifeBox = null; images.delete('knife'); });
+}
+load('knife', 'knife.webp', img => {
+  const keyed = keyImage(img);
+  art.knife = keyed; art.knifeBox = keyed.alphaBox; images.set('knife', keyed);
+}, fallbackKnife);
 
 export function drawSprite(ctx, img, box, cx, bottom, w, h) {
   if (!img || !box) return false;

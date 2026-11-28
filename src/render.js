@@ -107,9 +107,18 @@ export class Renderer {
     } else if (h.type === 'knife') {
       this.oval(x, GROUND - 2, 33, 7, '#40252b55');
       const y = GROUND - shape.top;
-      c.strokeStyle = '#c4ad8b'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, 145); c.lineTo(x, y); c.stroke();
-      this.box(x - 8, y - 28, 16, 32, P.brown, 4);
-      c.beginPath(); c.moveTo(x - 8, y); c.lineTo(x + 22, y); c.lineTo(x + 20, y + 52); c.lineTo(x - 8, y + 76); c.closePath(); c.fillStyle = '#dce2e0'; c.fill(); c.strokeStyle = P.ink; c.lineWidth = 3; c.stroke();
+      let drawn = false;
+      if (art.knife && art.knifeBox) {
+        c.strokeStyle = '#c4ad8b'; c.lineWidth = 2; c.beginPath(); c.moveTo(x + 7, 145); c.lineTo(x + 7, y - 24); c.stroke();
+        c.save(); c.translate(x + 7, y + 24); c.rotate(2.124);
+        drawn = drawSprite(c, art.knife, art.knifeBox, -3, 29, 98, 66);
+        c.restore();
+      }
+      if (!drawn) {
+        c.strokeStyle = '#c4ad8b'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, 145); c.lineTo(x, y); c.stroke();
+        this.box(x - 8, y - 28, 16, 32, P.brown, 4);
+        c.beginPath(); c.moveTo(x - 8, y); c.lineTo(x + 22, y); c.lineTo(x + 20, y + 52); c.lineTo(x - 8, y + 76); c.closePath(); c.fillStyle = '#dce2e0'; c.fill(); c.strokeStyle = P.ink; c.lineWidth = 3; c.stroke();
+      }
       this.text('✦', x + 10, y + 27, 24, '#ffffff', 'center'); this.text('!', x, 170, 24, P.gold, 'center');
     } else {
       this.oval(x, GROUND - 2, 35, 8, '#512e2966');
@@ -120,7 +129,16 @@ export class Renderer {
   drawPickup(item, x, time) {
     const c = this.ctx, y = GROUND - item.y + Math.sin(time * 4 + x) * 3;
     c.save(); c.translate(x, y); c.rotate(-0.3);
-    if (item.type === 'corn') { this.oval(0, 0, 10, 20, P.gold); for (let row = -2; row <= 2; row++) for (let col = -1; col <= 1; col++) this.oval(col * 5, row * 6, 1.4, 1.7, '#b47a2b'); this.oval(-8, 12, 5, 14, '#66834b'); }
+    if (item.type === 'corn') {
+      let drawn = false;
+      if (art.corn && art.cornBox) {
+        const img = art.corn, box = art.cornBox;
+        const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+        const height = 46 * (box.h * ih) / (box.w * iw);
+        drawn = drawSprite(this.ctx, img, box, 0, height / 2, 46, height);
+      }
+      if (!drawn) { this.oval(0, 0, 10, 20, P.gold); for (let row = -2; row <= 2; row++) for (let col = -1; col <= 1; col++) this.oval(col * 5, row * 6, 1.4, 1.7, '#b47a2b'); this.oval(-8, 12, 5, 14, '#66834b'); }
+    }
     else if (item.type === 'feather') { this.oval(0, 0, 10, 27, '#ffe391'); this.box(-1, -17, 2, 45, P.orange); this.text('✦', 18, -18, 19, P.gold); }
     else { c.beginPath(); c.moveTo(-20, 12); c.lineTo(18, 12); c.lineTo(10, -13); c.closePath(); c.fillStyle = P.orange; c.fill(); c.stroke(); this.oval(6, -5, 8, 6, P.cream); }
     c.restore();
