@@ -69,7 +69,9 @@ export class Renderer {
     }
   }
   drawHide(h, x) {
-    if (h.type === 'table') { this.box(x - 48, GROUND - 75, 12, 75, '#6b4a2f'); this.box(x + 36, GROUND - 75, 12, 75, '#6b4a2f'); this.box(x - 62, GROUND - 90, 124, 18, '#b77c49', 4); this.oval(x, GROUND - 94, 25, 6, P.cream); }
+    if (h.type === 'table') {
+      if (!art.table || !drawSprite(this.ctx, art.table, art.tableBox, x, GROUND, 136, 88)) { this.box(x - 48, GROUND - 75, 12, 75, '#6b4a2f'); this.box(x + 36, GROUND - 75, 12, 75, '#6b4a2f'); this.box(x - 62, GROUND - 90, 124, 18, '#b77c49', 4); this.oval(x, GROUND - 94, 25, 6, P.cream); }
+    }
     else if (h.type === 'haystack') {
       if (!art.haybale || !drawSprite(this.ctx, art.haybale, art.haybaleBox, x, GROUND, 104, 76)) {
         this.box(x - 52, GROUND - 76, 104, 76, '#b99043', 25); for (let i = -3; i <= 3; i++) this.box(x + i * 12, GROUND - 60, 3, 55, '#d8b45b');
@@ -89,8 +91,10 @@ export class Renderer {
   drawHazard(h, x, world) {
     const c = this.ctx, shape = world.hazardShape(h);
     if (h.type === 'fence') {
-      for (const offset of [-25, 15]) this.box(x + offset, GROUND - 61, 13, 61, '#d3aa71', 3);
-      this.box(x - 33, GROUND - 48, 66, 10, '#e0bd8a'); this.box(x - 33, GROUND - 23, 66, 10, '#e0bd8a');
+      if (!art.fence || !drawSprite(this.ctx, art.fence, art.fenceBox, x, GROUND, 76, 56)) {
+        for (const offset of [-25, 15]) this.box(x + offset, GROUND - 61, 13, 61, '#d3aa71', 3);
+        this.box(x - 33, GROUND - 48, 66, 10, '#e0bd8a'); this.box(x - 33, GROUND - 23, 66, 10, '#e0bd8a');
+      }
     } else if (h.type === 'hay' || h.type === 'lowHay') {
       if (!art.haybale || !drawSprite(this.ctx, art.haybale, art.haybaleBox, x, GROUND - shape.bottom, 54, shape.top - shape.bottom)) {
         this.box(x - 27, GROUND - shape.top, 54, shape.top - shape.bottom, P.gold, 8);
@@ -98,12 +102,29 @@ export class Renderer {
       }
       if (h.type === 'lowHay') this.text('↓', x, GROUND - 103, 26, P.cream, 'center');
     } else if (h.type === 'mud') {
-      this.oval(x, GROUND - 1, 53, 10, '#4f3631'); this.oval(x - 9, GROUND - 3, 24, 4, '#8d6953');
+      if (!art.mud || !drawSprite(this.ctx, art.mud, art.mudBox, x, GROUND + 7, 112, 20)) {
+        this.oval(x, GROUND - 1, 53, 10, '#4f3631'); this.oval(x - 9, GROUND - 3, 24, 4, '#8d6953');
+      }
     } else if (h.type === 'oven') {
-      c.save(); c.shadowColor = '#ff8a31'; c.shadowBlur = 26;
-      this.box(x - 38, GROUND - 48, 76, 48, '#39343b', 7); this.box(x - 27, GROUND - 34, 54, 28, '#e65c29', 4);
-      for (let i = 0; i < 3; i++) this.oval(x - 16 + i * 16, GROUND - 17, 5, 10 + Math.sin(world.time * 8 + i) * 4, '#ffc45b');
-      c.restore(); this.oval(x, GROUND - 54, 22, 6, P.gold); this.text('HOT!', x, GROUND - 78, 16, P.cream, 'center');
+      let drawn = false, topH = 48;
+      if (art.stove && art.stoveBox) {
+        const img = art.stove, box = art.stoveBox;
+        const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+        topH = 70 * (box.h * ih) / (box.w * iw);
+        c.save(); c.shadowColor = '#ff8a31'; c.shadowBlur = 26;
+        drawn = drawSprite(c, img, box, x, GROUND, 70, topH);
+        c.restore();
+        if (!drawn) topH = 48;
+      }
+      if (!drawn) {
+        c.save(); c.shadowColor = '#ff8a31'; c.shadowBlur = 26;
+        this.box(x - 38, GROUND - 48, 76, 48, '#39343b', 7); this.box(x - 27, GROUND - 34, 54, 28, '#e65c29', 4);
+        for (let i = 0; i < 3; i++) this.oval(x - 16 + i * 16, GROUND - 17, 5, 10 + Math.sin(world.time * 8 + i) * 4, '#ffc45b');
+        c.restore();
+        this.oval(x, GROUND - 54, 22, 6, P.gold); this.text('HOT!', x, GROUND - 78, 16, P.cream, 'center');
+      } else {
+        this.oval(x, GROUND - topH - 6, 22, 6, P.gold); this.text('HOT!', x, GROUND - topH - 74, 16, P.cream, 'center');
+      }
     } else if (h.type === 'knife') {
       this.oval(x, GROUND - 2, 33, 7, '#40252b55');
       const y = GROUND - shape.top;
@@ -123,7 +144,14 @@ export class Renderer {
     } else {
       this.oval(x, GROUND - 2, 35, 8, '#512e2966');
       if (h.activated !== null && world.time - h.activated < 0.85) this.text('!  !  !', x, GROUND - 23, 22, P.red, 'center');
-      this.box(x - 26, GROUND - shape.top, 52, 42, '#71797b', 9); this.box(x - 33, GROUND - shape.top, 66, 7, '#b3b2a2', 3);
+      let drawn = false;
+      if (art.pot && art.potBox) {
+        const img = art.pot, box = art.potBox;
+        const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+        const height = 68 * (box.h * ih) / (box.w * iw);
+        drawn = drawSprite(c, img, box, x, GROUND - shape.bottom, 68, height);
+      }
+      if (!drawn) { this.box(x - 26, GROUND - shape.top, 52, 42, '#71797b', 9); this.box(x - 33, GROUND - shape.top, 66, 7, '#b3b2a2', 3); }
     }
   }
   drawPickup(item, x, time) {
@@ -139,8 +167,13 @@ export class Renderer {
       }
       if (!drawn) { this.oval(0, 0, 10, 20, P.gold); for (let row = -2; row <= 2; row++) for (let col = -1; col <= 1; col++) this.oval(col * 5, row * 6, 1.4, 1.7, '#b47a2b'); this.oval(-8, 12, 5, 14, '#66834b'); }
     }
-    else if (item.type === 'feather') { this.oval(0, 0, 10, 27, '#ffe391'); this.box(-1, -17, 2, 45, P.orange); this.text('✦', 18, -18, 19, P.gold); }
-    else { c.beginPath(); c.moveTo(-20, 12); c.lineTo(18, 12); c.lineTo(10, -13); c.closePath(); c.fillStyle = P.orange; c.fill(); c.stroke(); this.oval(6, -5, 8, 6, P.cream); }
+    else if (item.type === 'feather') {
+      if (!art.feather || !drawSprite(this.ctx, art.feather, art.featherBox, 0, 27, 38, 54)) { this.oval(0, 0, 10, 27, '#ffe391'); this.box(-1, -17, 2, 45, P.orange); }
+      this.text('✦', 18, -18, 19, P.gold);
+    }
+    else {
+      if (!art.pie || !drawSprite(this.ctx, art.pie, art.pieBox, 0, 16.5, 48, 33)) { c.beginPath(); c.moveTo(-20, 12); c.lineTo(18, 12); c.lineTo(10, -13); c.closePath(); c.fillStyle = P.orange; c.fill(); c.stroke(); this.oval(6, -5, 8, 6, P.cream); }
+    }
     c.restore();
   }
   hud(world, muted) {

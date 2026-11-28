@@ -6,6 +6,13 @@ const bushFallbackBox = { x: 7 / 1024, y: 55 / 683, w: 1014 / 1024, h: 565 / 683
 const haybaleFallbackBox = { x: 4 / 1024, y: 148 / 1024, w: 1005 / 1024, h: 745 / 1024 };
 const cornFallbackBox = { x: 9 / 1024, y: 0, w: 1010 / 1024, h: 1022 / 1024 };
 const knifeFallbackBox = { x: 15 / 1024, y: 5 / 683, w: 979 / 1024, h: 664 / 683 };
+const stoveFallbackBox = { x: 195 / 1024, y: 0, w: 630 / 1024, h: 650 / 669 };
+const potFallbackBox = { x: 35 / 1024, y: 0, w: 968 / 1024, h: 996 / 1024 };
+const fenceFallbackBox = { x: 40 / 1024, y: 57 / 683, w: 942 / 1024, h: 574 / 683 };
+const mudFallbackBox = { x: 13 / 1024, y: 162 / 683, w: 987 / 1024, h: 362 / 683 };
+const tableFallbackBox = { x: 53 / 1024, y: 155 / 683, w: 918 / 1024, h: 443 / 683 };
+const featherFallbackBox = { x: 98 / 1024, y: 40 / 1024, w: 822 / 1024, h: 946 / 1024 };
+const pieFallbackBox = { x: 8 / 1024, y: 160 / 1024, w: 1010 / 1024, h: 692 / 1024 };
 
 export const art = {
   ready: name => images.has(name),
@@ -22,6 +29,20 @@ export const art = {
   cornBox: null,
   knife: null,
   knifeBox: null,
+  stove: null,
+  stoveBox: null,
+  pot: null,
+  potBox: null,
+  fence: null,
+  fenceBox: null,
+  mud: null,
+  mudBox: null,
+  table: null,
+  tableBox: null,
+  feather: null,
+  featherBox: null,
+  pie: null,
+  pieBox: null,
 };
 
 function canvasFor(w, h) {
@@ -165,6 +186,69 @@ load('knife', 'knife.webp', img => {
   const keyed = keyImage(img);
   art.knife = keyed; art.knifeBox = keyed.alphaBox; images.set('knife', keyed);
 }, fallbackKnife);
+function fallbackStove() {
+  load('stove', 'stove-keyed.webp', img => {
+    art.stove = img; art.stoveBox = stoveFallbackBox; images.set('stove', img);
+  }, () => { art.stove = null; art.stoveBox = null; images.delete('stove'); });
+}
+load('stove', 'stove.webp', img => {
+  const keyed = keyImage(img);
+  art.stove = keyed; art.stoveBox = keyed.alphaBox; images.set('stove', keyed);
+}, fallbackStove);
+function fallbackPot() {
+  load('pot', 'pot-keyed.webp', img => {
+    art.pot = img; art.potBox = potFallbackBox; images.set('pot', img);
+  }, () => { art.pot = null; art.potBox = null; images.delete('pot'); });
+}
+load('pot', 'pot.webp', img => {
+  const keyed = keyImage(img);
+  art.pot = keyed; art.potBox = keyed.alphaBox; images.set('pot', keyed);
+}, fallbackPot);
+function fallbackFence() {
+  load('fence', 'fence-keyed.webp', img => {
+    art.fence = img; art.fenceBox = fenceFallbackBox; images.set('fence', img);
+  }, () => { art.fence = null; art.fenceBox = null; images.delete('fence'); });
+}
+load('fence', 'fence.webp', img => {
+  const keyed = keyImage(img);
+  art.fence = keyed; art.fenceBox = keyed.alphaBox; images.set('fence', keyed);
+}, fallbackFence);
+function fallbackMud() {
+  load('mud', 'mud-keyed.webp', img => {
+    art.mud = img; art.mudBox = mudFallbackBox; images.set('mud', img);
+  }, () => { art.mud = null; art.mudBox = null; images.delete('mud'); });
+}
+load('mud', 'mud.webp', img => {
+  const keyed = keyImage(img);
+  art.mud = keyed; art.mudBox = keyed.alphaBox; images.set('mud', keyed);
+}, fallbackMud);
+function fallbackTable() {
+  load('table', 'table-keyed.webp', img => {
+    art.table = img; art.tableBox = tableFallbackBox; images.set('table', img);
+  }, () => { art.table = null; art.tableBox = null; images.delete('table'); });
+}
+load('table', 'table.webp', img => {
+  const keyed = keyImage(img);
+  art.table = keyed; art.tableBox = keyed.alphaBox; images.set('table', keyed);
+}, fallbackTable);
+function fallbackFeather() {
+  load('feather', 'feather-keyed.webp', img => {
+    art.feather = img; art.featherBox = featherFallbackBox; images.set('feather', img);
+  }, () => { art.feather = null; art.featherBox = null; images.delete('feather'); });
+}
+load('feather', 'feather.webp', img => {
+  const keyed = keyImage(img);
+  art.feather = keyed; art.featherBox = keyed.alphaBox; images.set('feather', keyed);
+}, fallbackFeather);
+function fallbackPie() {
+  load('pie', 'pie-keyed.webp', img => {
+    art.pie = img; art.pieBox = pieFallbackBox; images.set('pie', img);
+  }, () => { art.pie = null; art.pieBox = null; images.delete('pie'); });
+}
+load('pie', 'pie.webp', img => {
+  const keyed = keyImage(img);
+  art.pie = keyed; art.pieBox = keyed.alphaBox; images.set('pie', keyed);
+}, fallbackPie);
 
 export function drawSprite(ctx, img, box, cx, bottom, w, h) {
   if (!img || !box) return false;
