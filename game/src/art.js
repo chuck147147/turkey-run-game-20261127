@@ -6,6 +6,8 @@ const bushFallbackBox = { x: 7 / 1024, y: 55 / 683, w: 1014 / 1024, h: 565 / 683
 const haybaleFallbackBox = { x: 4 / 1024, y: 148 / 1024, w: 1005 / 1024, h: 745 / 1024 };
 const cornFallbackBox = { x: 9 / 1024, y: 0, w: 1010 / 1024, h: 1022 / 1024 };
 const knifeFallbackBox = { x: 15 / 1024, y: 5 / 683, w: 979 / 1024, h: 664 / 683 };
+const stoveFallbackBox = { x: 195 / 1024, y: 0, w: 630 / 1024, h: 650 / 669 };
+const potFallbackBox = { x: 35 / 1024, y: 0, w: 968 / 1024, h: 996 / 1024 };
 
 export const art = {
   ready: name => images.has(name),
@@ -22,6 +24,10 @@ export const art = {
   cornBox: null,
   knife: null,
   knifeBox: null,
+  stove: null,
+  stoveBox: null,
+  pot: null,
+  potBox: null,
 };
 
 function canvasFor(w, h) {
@@ -165,6 +171,24 @@ load('knife', 'knife.webp', img => {
   const keyed = keyImage(img);
   art.knife = keyed; art.knifeBox = keyed.alphaBox; images.set('knife', keyed);
 }, fallbackKnife);
+function fallbackStove() {
+  load('stove', 'stove-keyed.webp', img => {
+    art.stove = img; art.stoveBox = stoveFallbackBox; images.set('stove', img);
+  }, () => { art.stove = null; art.stoveBox = null; images.delete('stove'); });
+}
+load('stove', 'stove.webp', img => {
+  const keyed = keyImage(img);
+  art.stove = keyed; art.stoveBox = keyed.alphaBox; images.set('stove', keyed);
+}, fallbackStove);
+function fallbackPot() {
+  load('pot', 'pot-keyed.webp', img => {
+    art.pot = img; art.potBox = potFallbackBox; images.set('pot', img);
+  }, () => { art.pot = null; art.potBox = null; images.delete('pot'); });
+}
+load('pot', 'pot.webp', img => {
+  const keyed = keyImage(img);
+  art.pot = keyed; art.potBox = keyed.alphaBox; images.set('pot', keyed);
+}, fallbackPot);
 
 export function drawSprite(ctx, img, box, cx, bottom, w, h) {
   if (!img || !box) return false;

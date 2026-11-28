@@ -100,10 +100,25 @@ export class Renderer {
     } else if (h.type === 'mud') {
       this.oval(x, GROUND - 1, 53, 10, '#4f3631'); this.oval(x - 9, GROUND - 3, 24, 4, '#8d6953');
     } else if (h.type === 'oven') {
-      c.save(); c.shadowColor = '#ff8a31'; c.shadowBlur = 26;
-      this.box(x - 38, GROUND - 48, 76, 48, '#39343b', 7); this.box(x - 27, GROUND - 34, 54, 28, '#e65c29', 4);
-      for (let i = 0; i < 3; i++) this.oval(x - 16 + i * 16, GROUND - 17, 5, 10 + Math.sin(world.time * 8 + i) * 4, '#ffc45b');
-      c.restore(); this.oval(x, GROUND - 54, 22, 6, P.gold); this.text('HOT!', x, GROUND - 78, 16, P.cream, 'center');
+      let drawn = false, topH = 48;
+      if (art.stove && art.stoveBox) {
+        const img = art.stove, box = art.stoveBox;
+        const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+        topH = 70 * (box.h * ih) / (box.w * iw);
+        c.save(); c.shadowColor = '#ff8a31'; c.shadowBlur = 26;
+        drawn = drawSprite(c, img, box, x, GROUND, 70, topH);
+        c.restore();
+        if (!drawn) topH = 48;
+      }
+      if (!drawn) {
+        c.save(); c.shadowColor = '#ff8a31'; c.shadowBlur = 26;
+        this.box(x - 38, GROUND - 48, 76, 48, '#39343b', 7); this.box(x - 27, GROUND - 34, 54, 28, '#e65c29', 4);
+        for (let i = 0; i < 3; i++) this.oval(x - 16 + i * 16, GROUND - 17, 5, 10 + Math.sin(world.time * 8 + i) * 4, '#ffc45b');
+        c.restore();
+        this.oval(x, GROUND - 54, 22, 6, P.gold); this.text('HOT!', x, GROUND - 78, 16, P.cream, 'center');
+      } else {
+        this.oval(x, GROUND - topH - 6, 22, 6, P.gold); this.text('HOT!', x, GROUND - topH - 74, 16, P.cream, 'center');
+      }
     } else if (h.type === 'knife') {
       this.oval(x, GROUND - 2, 33, 7, '#40252b55');
       const y = GROUND - shape.top;
@@ -123,7 +138,14 @@ export class Renderer {
     } else {
       this.oval(x, GROUND - 2, 35, 8, '#512e2966');
       if (h.activated !== null && world.time - h.activated < 0.85) this.text('!  !  !', x, GROUND - 23, 22, P.red, 'center');
-      this.box(x - 26, GROUND - shape.top, 52, 42, '#71797b', 9); this.box(x - 33, GROUND - shape.top, 66, 7, '#b3b2a2', 3);
+      let drawn = false;
+      if (art.pot && art.potBox) {
+        const img = art.pot, box = art.potBox;
+        const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+        const height = 68 * (box.h * ih) / (box.w * iw);
+        drawn = drawSprite(c, img, box, x, GROUND - shape.bottom, 68, height);
+      }
+      if (!drawn) { this.box(x - 26, GROUND - shape.top, 52, 42, '#71797b', 9); this.box(x - 33, GROUND - shape.top, 66, 7, '#b3b2a2', 3); }
     }
   }
   drawPickup(item, x, time) {
