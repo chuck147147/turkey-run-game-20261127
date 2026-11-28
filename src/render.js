@@ -1,7 +1,7 @@
 import { WIDTH, HEIGHT, GROUND, PALETTE as P, TUNING, clamp } from './config.js';
 import { drawTurkey } from './turkey.js';
 import { drawFarmer } from './farmer.js';
-import { art, drawPlate, drawCover } from './art.js';
+import { art, drawPlate, drawCover, drawSprite } from './art.js';
 
 export class Renderer {
   constructor(canvas) { this.canvas = canvas; this.ctx = canvas.getContext('2d'); }
@@ -70,8 +70,20 @@ export class Renderer {
   }
   drawHide(h, x) {
     if (h.type === 'table') { this.box(x - 48, GROUND - 75, 12, 75, '#6b4a2f'); this.box(x + 36, GROUND - 75, 12, 75, '#6b4a2f'); this.box(x - 62, GROUND - 90, 124, 18, '#b77c49', 4); this.oval(x, GROUND - 94, 25, 6, P.cream); }
-    else if (h.type === 'haystack') { this.box(x - 52, GROUND - 76, 104, 76, '#b99043', 25); for (let i = -3; i <= 3; i++) this.box(x + i * 12, GROUND - 60, 3, 55, '#d8b45b'); }
-    else { for (let i = -1; i <= 1; i++) this.oval(x + i * 31, GROUND - 30 - (i === 0 ? 13 : 0), 38, 36, i ? '#596943' : '#6d7e4b'); }
+    else if (h.type === 'haystack') {
+      if (!art.haybale || !drawSprite(this.ctx, art.haybale, art.haybaleBox, x, GROUND, 104, 76)) {
+        this.box(x - 52, GROUND - 76, 104, 76, '#b99043', 25); for (let i = -3; i <= 3; i++) this.box(x + i * 12, GROUND - 60, 3, 55, '#d8b45b');
+      }
+    } else {
+      let drawn = false;
+      if (art.bush && art.bushBox) {
+        const img = art.bush, box = art.bushBox;
+        const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+        const height = 138 * (box.h * ih) / (box.w * iw);
+        drawn = drawSprite(this.ctx, img, box, x, GROUND, 138, height);
+      }
+      if (!drawn) { for (let i = -1; i <= 1; i++) this.oval(x + i * 31, GROUND - 30 - (i === 0 ? 13 : 0), 38, 36, i ? '#596943' : '#6d7e4b'); }
+    }
     this.text('HIDE ↓', x, GROUND + 33, 13, '#f7ead1b0', 'center');
   }
   drawHazard(h, x, world) {
@@ -80,8 +92,10 @@ export class Renderer {
       for (const offset of [-25, 15]) this.box(x + offset, GROUND - 61, 13, 61, '#d3aa71', 3);
       this.box(x - 33, GROUND - 48, 66, 10, '#e0bd8a'); this.box(x - 33, GROUND - 23, 66, 10, '#e0bd8a');
     } else if (h.type === 'hay' || h.type === 'lowHay') {
-      this.box(x - 27, GROUND - shape.top, 54, shape.top - shape.bottom, P.gold, 8);
-      this.box(x - 14, GROUND - shape.top, 5, shape.top - shape.bottom, '#9f713b'); this.box(x + 12, GROUND - shape.top, 5, shape.top - shape.bottom, '#9f713b');
+      if (!art.haybale || !drawSprite(this.ctx, art.haybale, art.haybaleBox, x, GROUND - shape.bottom, 54, shape.top - shape.bottom)) {
+        this.box(x - 27, GROUND - shape.top, 54, shape.top - shape.bottom, P.gold, 8);
+        this.box(x - 14, GROUND - shape.top, 5, shape.top - shape.bottom, '#9f713b'); this.box(x + 12, GROUND - shape.top, 5, shape.top - shape.bottom, '#9f713b');
+      }
       if (h.type === 'lowHay') this.text('↓', x, GROUND - 103, 26, P.cream, 'center');
     } else if (h.type === 'mud') {
       this.oval(x, GROUND - 1, 53, 10, '#4f3631'); this.oval(x - 9, GROUND - 3, 24, 4, '#8d6953');
