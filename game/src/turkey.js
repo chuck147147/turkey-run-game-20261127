@@ -1,113 +1,48 @@
-import {
-  GROUND,TUNING,PALETTE as C
-}
-from './config.js';
+import { GROUND, PALETTE as P, TUNING as T } from './config.js';
 export class Turkey {
-  constructor(){
-    this.y=GROUND;
-    this.vy=0;
-    this.lives=3;
-    this.invincible=0;
-    this.cooldown=0;
-    this.dashTime=0;
-    this.hidden=false;
-    this.duck=false;
-    this.squash=0;
-    this.knock=0;
+  constructor() {
+    this.x = 0; this.y = 0; this.vy = 0; this.speed = T.baseSpeed;
+    this.lives = 3; this.invincible = 0; this.dashTime = 0; this.cooldown = 0;
+    this.hidden = false; this.duck = false; this.slow = 0; this.knock = 0; this.squash = 0;
   }
-  get grounded(){
-    return this.y>=GROUND;
-  }
-  update(dt,input,world){
-    this.invincible=Math.max(0,this.invincible-dt);
-    this.cooldown=Math.max(0,this.cooldown-dt);
-    this.dashTime=Math.max(0,this.dashTime-dt);
-    this.knock=Math.max(0,this.knock-dt);
-    this.squash=Math.max(0,this.squash-dt);
-    const spot=world.hidingSpot();
-    this.hidden=!!(input.duck&&spot&&this.grounded);
-    this.duck=!!input.duck;
-    if(this.hidden)return;
-    if(input.jump&&this.grounded){
-      this.vy=TUNING.jump;
-      world.sound?.playJump();
+  get hitbox() { return { left: this.x - 19, right: this.x + 22, bottom: this.y, top: this.y + (this.duck ? 22 : 54) }; }
+  update(dt, input, world) {
+    this.invincible = Math.max(0, this.invincible - dt); this.cooldown = Math.max(0, this.cooldown - dt);
+    this.dashTime = Math.max(0, this.dashTime - dt); this.slow = Math.max(0, this.slow - dt);
+    this.knock = Math.max(0, this.knock - dt); this.squash = Math.max(0, this.squash - dt * 4);
+    this.duck = !!input.duck && this.y === 0;
+    this.hidden = this.duck && !!world.hidingSpot(this.x);
+    if (this.hidden) { this.speed = 0; return; }
+    if (input.jump && this.y === 0) { this.vy = T.jump; this.duck = false; world.emit('jump'); }
+    if (input.dash && this.cooldown === 0) { this.dashTime = T.dashTime; this.cooldown = T.dashCooldown; world.emit('dash'); }
+    const base = T.baseSpeed + Math.floor(world.distance / 100) * T.waveSpeed;
+    this.speed = base * (1 + (input.axis || 0) * 0.16) * (this.slow ? 0.5 : 1) * (this.duck ? 0.9 : 1) + (this.dashTime ? T.dashBoost : 0) + (this.knock ? 90 : 0);
+    this.x += this.speed * dt;
+    if (this.y > 0 || this.vy > 0) {
+      this.vy -= T.gravity * dt; this.y += this.vy * dt;
+      if (this.y <= 0) { this.y = 0; this.vy = 0; this.squash = 0.23; world.emit('thud'); }
     }
-    if(input.dash&&this.cooldown===0){
-      this.dashTime=TUNING.dashDuration;
-      this.cooldown=TUNING.dashCooldown;
-      world.farmer.gap+=48;
-      world.sound?.playDash();
-      world.popup('TURBO TURKEY!',C.gold);
-    }
-    const wasAir=!this.grounded;
-    this.vy+=TUNING.gravity*dt;
-    this.y+=this.vy*dt;
-    if(this.y>=GROUND){
-      this.y=GROUND;
-      this.vy=0;
-      if(wasAir){
-        this.squash=.15;
-        world.sound?.playThud();
-      }
-    }
-  }
-  hitbox(){
-    return {
-      left:-23,right:26,top:this.y-(this.duck&&this.grounded?34:65),bottom:this.y-5
-    };
   }
 }
-export function drawTurkey(ctx,x,y,t,{
-  scale=1,panic=false,duck=false,air=false,hidden=false,squash=0
-}
-={
-}){
-  ctx.save();
-  ctx.translate(x,y);
-  ctx.scale(scale*(squash?1.15:1),scale*(squash?.85:1));
-  ctx.lineWidth=4;
-  ctx.strokeStyle=C.ink;
-  const oval=(x,y,rx,ry,color,rotation=0)=>{
-    ctx.beginPath();
-    ctx.ellipse(x,y,rx,ry,rotation,0,Math.PI*2);
-    ctx.fillStyle=color;
-    ctx.fill();
-    ctx.stroke();
-  };
-  for(let i=0;i<7;i++){
-    const a=-2.9+i*.31;
-    oval(-15+Math.cos(a)*32,-42+Math.sin(a)*37,14,35,[C.red,C.orange,C.gold][i%3],a+Math.PI/2);
+export function drawTurkey(ctx, turkey, x, time, scale = 1, panic = false) {
+  if (turkey.invincible > 0 && Math.floor(time * 14) % 2) ctx.globalAlpha = 0.35;
+  ctx.save(); ctx.translate(x, GROUND - turkey.y); ctx.scale(scale, scale);
+  ctx.lineWidth = 3; ctx.strokeStyle = P.ink;
+  const oval = (x, y, rx, ry, color, rotation = 0) => { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rotation, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill(); ctx.stroke(); };
+  if (turkey.hidden) { oval(-12, -52, 8, 31, P.gold, -0.5); ctx.restore(); ctx.globalAlpha = 1; return; }
+  ctx.scale(1 + turkey.squash, turkey.duck ? 0.58 : 1 - turkey.squash);
+  const bob = turkey.y === 0 ? Math.sin(time * 20) * 2 : 0; ctx.translate(0, bob);
+  for (let i = 0; i < 7; i++) {
+    const angle = -1.1 + i * 0.33;
+    oval(-25 + Math.sin(angle) * 22, -38 - Math.cos(angle) * 22, 11, 30, [P.orange, P.red, P.gold][i % 3], angle);
+    oval(-25 + Math.sin(angle) * 36, -38 - Math.cos(angle) * 39, 5, 8, P.cream, angle);
   }
-  if(hidden){
-    ctx.restore();
-    return;
-  }
-  if(duck)ctx.scale(1.12,.65);
-  for(let i=0;i<2;i++){
-    const step=air?8:Math.sin(t*19+i*Math.PI)*12;
-    ctx.beginPath();
-    ctx.moveTo(i*18-8,-16);
-    ctx.lineTo(i*18-10+step,-2);
-    ctx.lineTo(i*18+3+step,0);
-    ctx.strokeStyle=C.orange;
-    ctx.lineWidth=7;
-    ctx.stroke();
-  }
-  ctx.strokeStyle=C.ink;
-  ctx.lineWidth=4;
-  oval(0,-40,35,31,C.brown);
-  oval(-5,-39,22,14,'#95603a',air?Math.sin(t*20)*.7:.35);
-  oval(25,-73,20,25,C.orange);
-  oval(39,-60,7,17,C.red,.3);
-  ctx.beginPath();
-  ctx.moveTo(40,-80);
-  ctx.lineTo(61,-71);
-  ctx.lineTo(40,-67);
-  ctx.closePath();
-  ctx.fillStyle=C.gold;
-  ctx.fill();
-  ctx.stroke();
-  oval(28,-83,panic?11:9,12,C.cream);
-  oval(34,-83,3,5,C.ink);
-  ctx.restore();
+  ctx.strokeStyle = P.orange; ctx.lineWidth = 5;
+  for (let i = 0; i < 2; i++) { const step = turkey.y ? (i ? 9 : -9) : Math.sin(time * 19 + i * Math.PI) * 12; ctx.beginPath(); ctx.moveTo(-9 + i * 20, -18); ctx.lineTo(-8 + i * 20 + step, -3); ctx.lineTo(3 + i * 20 + step, -3); ctx.stroke(); }
+  ctx.strokeStyle = P.ink; ctx.lineWidth = 3;
+  oval(0, -37, 32, 29, P.brown); oval(-6, -34, 21, 13, '#92603c', turkey.y ? -0.8 : Math.sin(time * 16) * 0.1);
+  oval(24, -67, 18, 22, P.orange); oval(30, -49, 6, 14, P.red);
+  ctx.beginPath(); ctx.moveTo(39, -69); ctx.lineTo(57, -61); ctx.lineTo(39, -57); ctx.closePath(); ctx.fillStyle = P.gold; ctx.fill(); ctx.stroke();
+  oval(30, -73, panic ? 10 : 8, 11, P.cream); oval(34, -72, 3, 5, P.ink);
+  ctx.restore(); ctx.globalAlpha = 1;
 }

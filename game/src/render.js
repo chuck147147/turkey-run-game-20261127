@@ -1,354 +1,170 @@
-import {
-  WIDTH,HEIGHT,GROUND,PLAYER_X,PALETTE as C
-}
-from './config.js';
-import {
-  drawTurkey
-}
-from './turkey.js';
-import {
-  drawFarmer
-}
-from './farmer.js';
+import { WIDTH, HEIGHT, GROUND, PALETTE as P, TUNING, clamp } from './config.js';
+import { drawTurkey } from './turkey.js';
+import { drawFarmer } from './farmer.js';
+
 export class Renderer {
-  constructor(canvas){
-    this.ctx=canvas.getContext('2d');
+  constructor(canvas) { this.canvas = canvas; this.ctx = canvas.getContext('2d'); }
+  text(label, x, y, size = 20, color = P.cream, align = 'left') {
+    const c = this.ctx; c.fillStyle = color; c.font = `900 ${size}px "Trebuchet MS", sans-serif`; c.textAlign = align; c.fillText(label, x, y);
   }
-  text(text,x,y,size=24,color=C.cream,align='left'){
-    const c=this.ctx;
-    c.fillStyle=color;
-    c.font=`900 ${size}px 'Trebuchet MS',sans-serif`;
-    c.textAlign=align;
-    c.fillText(text,x,y);
+  box(x, y, width, height, color, radius = 0) {
+    const c = this.ctx; c.fillStyle = color; c.strokeStyle = P.ink; c.lineWidth = 3;
+    c.beginPath(); c.roundRect(x, y, width, height, radius); c.fill(); c.stroke();
   }
-  box(x,y,w,h,color,r=12){
-    const c=this.ctx;
-    c.fillStyle=color;
-    c.strokeStyle=C.ink;
-    c.lineWidth=4;
-    c.beginPath();
-    c.roundRect(x,y,w,h,r);
-    c.fill();
-    c.stroke();
+  oval(x, y, rx, ry, color) {
+    const c = this.ctx; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fillStyle = color; c.fill();
   }
-  ellipse(x,y,rx,ry,color){
-    const c=this.ctx;
-    c.fillStyle=color;
-    c.beginPath();
-    c.ellipse(x,y,rx,ry,0,0,7);
-    c.fill();
-    c.strokeStyle=C.ink;
-    c.lineWidth=3;
-    c.stroke();
-  }
-  background(w,woods=false){
-    const c=this.ctx,s=woods?'WOODS':w.stage.name,t=w.time,offset=w.position;
-    const g=c.createLinearGradient(0,0,0,GROUND);
-    g.addColorStop(0,s==='FARMYARD'?'#aa8795':s==='KITCHEN'?'#d59b61':s==='WOODS'?'#6c8080':'#513b44');
-    g.addColorStop(1,s==='FARMYARD'?'#f0bc89':'#ab7351');
-    c.fillStyle=g;
-    c.fillRect(0,0,WIDTH,HEIGHT);
-    if(s==='FARMYARD'||s==='WOODS'){
-      this.ellipse(1020-offset*.02%100,150,64,64,'#f6d496');
-      for(let i=-1;i<9;i++){
-        let x=i*220-offset*.17%220;
-        c.fillStyle='#776878';
-        c.beginPath();
-        c.moveTo(x-180,450);
-        c.quadraticCurveTo(x,180,x+200,450);
-        c.fill();
-        this.box(x+50,300,18,240,C.brown,2);
-        for(let j=0;j<3;j++)this.ellipse(x+55+(j-1)*38,290+j%2*35,64,65,[C.orange,C.red,'#b59151'][j]);
+  background(world, woods = false) {
+    const c = this.ctx, stage = woods ? 'WOODS' : world.stage.name, scroll = world.turkey.x, time = world.time;
+    const gradient = c.createLinearGradient(0, 0, 0, GROUND);
+    gradient.addColorStop(0, stage === 'FARMYARD' ? '#9b7e99' : stage === 'BARN' ? '#382c39' : stage === 'WOODS' ? '#46665b' : '#b46f45');
+    gradient.addColorStop(1, stage === 'FARMYARD' ? '#f2ba89' : stage === 'BARN' ? '#8f513d' : stage === 'WOODS' ? '#b7b57c' : '#f4ca82');
+    c.fillStyle = gradient; c.fillRect(0, 0, WIDTH, HEIGHT);
+    if (stage === 'FARMYARD' || stage === 'WOODS') {
+      this.oval(1040, 162, 66, 66, '#f9d897');
+      for (let layer = 0; layer < 2; layer++) {
+        c.fillStyle = layer ? '#827353' : '#9b8b79'; c.beginPath(); c.moveTo(0, GROUND);
+        for (let x = 0; x <= WIDTH + 40; x += 40) c.lineTo(x, 375 + layer * 70 + Math.sin((x + scroll * (0.08 + layer * 0.08)) / 180) * 38);
+        c.lineTo(WIDTH, GROUND); c.fill();
       }
-      for(let i=-1;i<18;i++){
-        const x=i*100-offset*.45%100;
-        this.box(x,465,12,95,'#b18660',2);
+      for (let i = -1; i < 10; i++) {
+        const x = i * 190 - scroll * 0.3 % 190;
+        if (stage === 'WOODS') { this.box(x + 70, 280, 25, 290, P.brown); this.oval(x + 80, 265, 100, 135, '#526f4e'); }
+        else { this.box(x, 458, 12, 110, '#b68e61'); this.box(x, 483, 190, 10, '#cda676'); this.box(x, 519, 190, 10, '#cda676'); }
       }
-      this.box(0,488,1280,12,'#b18660',0);
-      this.box(0,530,1280,10,'#b18660',0);
+      if (stage === 'FARMYARD') {
+        const bx = 620 - scroll * 0.08 % 1800;
+        this.box(bx, 305, 240, 168, P.red);
+        c.beginPath(); c.moveTo(bx - 20, 305); c.lineTo(bx + 120, 210); c.lineTo(bx + 260, 305); c.closePath(); c.fillStyle = '#683f3b'; c.fill(); c.stroke();
+        this.box(bx + 88, 369, 64, 104, '#58383b');
+        this.text('FARM FRESH', bx + 120, 344, 17, P.cream, 'center');
+      }
+    } else if (stage === 'BARN') {
+      for (let i = -1; i < 9; i++) { const x = i * 180 - scroll * 0.4 % 180; this.box(x, 105, 24, 465, '#573b34'); this.box(x + 24, 254, 156, 18, '#bc8250'); for (let n = 0; n < 3; n++) this.box(x + 30 + n * 45, 207, 43, 43, '#a88748', 6); }
+      this.box(0, 124, WIDTH, 22, '#6b4638');
+    } else {
+      for (let x = -100; x < WIDTH + 100; x += 100) for (let y = 165; y < 490; y += 80) this.box(x - scroll * 0.12 % 100, y, 100, 80, (x / 100 + Math.floor(y / 80)) % 2 ? '#dbb77f' : '#e8c994');
+      const wx = 870 - scroll * 0.1 % 550;
+      this.box(wx, 188, 210, 185, '#644532', 5); this.box(wx + 13, 201, 184, 159, '#91a78d');
+      this.box(wx + 99, 201, 8, 159, '#f3d7a2'); this.box(wx + 13, 274, 184, 8, '#f3d7a2');
+      this.text('FREEDOM ↗', wx + 105, 404, 17, P.ink, 'center');
+      for (let i = 0; i < 6; i++) { const x = i * 240 - scroll * 0.3 % 240; this.box(x, 140, 8, 80, P.ink); this.oval(x + 4, 238, 27, 33, '#585055'); this.oval(x + 4, 238, 18, 23, '#746b6b'); }
     }
-    else if(s==='BARN'){
-      for(let i=-1;i<10;i++){
-        let x=i*170-offset*.35%170;
-        this.box(x,110,160,450,'#794737',0);
-        for(let k=0;k<4;k++)this.box(x+k*40,130,4,400,'#8f5940',0);
-      }
-      this.box(0,170,1280,35,'#392c30',0);
-      for(let i=0;i<7;i++)this.box(i*210-offset*.15%210,185,100,55,'#aa7e39',5);
-      for(let i=0;i<5;i++)this.box(i*370-offset*.5%370,150,24,420,'#382b2a',0);
-    }
-    else{
-      c.fillStyle='#e6c698';
-      c.fillRect(0,280,1280,290);
-      for(let x=-80;x<1350;x+=80)for(let y=290;y<560;y+=70){
-        c.strokeStyle='#bc976e';
-        c.lineWidth=2;
-        c.strokeRect(x-offset*.15%80,y,80,70);
-      }
-      for(let i=-1;i<4;i++){
-        let x=i*440-offset*.23%440;
-        this.box(x,145,165,160,C.brown,4);
-        this.box(x+12,157,141,136,'#829296',2);
-        this.box(x+78,157,9,136,C.cream,0);
-        this.box(x+12,218,140,8,C.cream,0);
-        this.ellipse(x+260,245,31,39,'#514747');
-        this.box(x+254,159,12,50,'#514747',3);
-      }
-      this.box(0,540,1280,30,'#8b513b',0);
-    }
-    c.fillStyle='#6b4a2f';
-    c.fillRect(0,GROUND,1280,152);
-    c.fillStyle=s==='KITCHEN'?'#d59b68':'#bd804b';
-    c.fillRect(0,GROUND,1280,14);
-    for(let i=-1;i<25;i++){
-      const x=i*65-offset%65;
-      c.fillStyle='#8f603b';
-      c.fillRect(x,605+(i%3)*22,32,5);
-    }
-    for(let i=0;i<22;i++){
-      const x=((i*157-t*(20+i%4*10))%1400+1400)%1400,y=110+(i*73+t*20)%420;
-      c.save();
-      c.translate(x,y);
-      c.rotate(i+t);
-      c.fillStyle=s==='FARMYARD'||woods?[C.orange,C.gold,C.red][i%3]:'#f7ead144';
-      c.beginPath();
-      c.ellipse(0,0,s==='FARMYARD'||woods?7:2,3,0,0,7);
-      c.fill();
-      c.restore();
+    this.box(0, GROUND, WIDTH, 152, stage === 'KITCHEN' ? '#9e7153' : '#89603f');
+    this.box(0, GROUND, WIDTH, 12, stage === 'FARMYARD' || woods ? '#b3a45d' : '#d0a46a');
+    for (let i = 0; i < 32; i++) {
+      const x = (i * 137 - scroll * 0.85 % 137 + WIDTH) % WIDTH;
+      this.oval(x, 601 + i % 3 * 17, 4 + i % 4, 2, '#684830');
+      const leafX = (i * 171 + time * (16 + i % 5)) % WIDTH, leafY = 155 + (i * 63 + time * 13) % 370;
+      c.save(); c.translate(leafX, leafY); c.rotate(time + i); this.oval(0, 0, stage === 'FARMYARD' || woods ? 7 : 2, 3, i % 2 ? '#e9b75d88' : '#ba613c99'); c.restore();
     }
   }
-  drawHazard(h,w){
-    const x=PLAYER_X+h.x-w.position+(h.type==='knife'?Math.sin(w.time*3+h.phase)*38:0),c=this.ctx;
-    if(x< -180||x>1400)return;
-    if(h.type==='fence'){
-      for(let i=0;i<3;i++)this.box(x+i*25,GROUND-80,13,80,C.cream,3);
-      this.box(x-6,GROUND-58,82,12,C.red,2);
-      this.box(x-6,GROUND-25,82,12,C.red,2);
-    }
-    if(h.type==='hay'||h.type==='lowHay'){
-      const y=h.type==='lowHay'?GROUND-96:GROUND-60;
-      this.box(x,y,72,54,C.gold,9);
-      this.box(x+15,y,7,54,'#ad7836',1);
-      this.box(x+50,y,7,54,'#ad7836',1);
-      if(h.type==='lowHay'){
-        this.box(x+65,GROUND-95,8,95,C.brown,1);
-        this.text('↓',x+33,y-12,30,C.cream,'center');
-      }
-    }
-    if(h.type==='mud'){
-      this.ellipse(x+50,GROUND+4,60,10,'#45332d');
-      this.ellipse(x+28,GROUND,13,3,'#a27650');
-    }
-    if(h.type==='oven'){
-      this.box(x,GROUND-65,100,65,'#373039',5);
-      this.box(x+9,GROUND-46,82,36,C.orange,4);
-      for(let i=0;i<4;i++)this.ellipse(x+22+i*18,GROUND-28+Math.sin(w.time*7+i)*5,7,12,C.gold);
-      this.box(x-5,GROUND-73,110,12,C.ink,3);
-      this.ellipse(x+48,GROUND-79,24,8,C.gold);
-      this.text('HOT!',x+50,GROUND-105,18,C.gold,'center');
-    }
-    if(h.type==='knife'){
-      const bottom=w.knifeBottom(h);
-      c.strokeStyle=C.brown;
-      c.lineWidth=6;
-      c.beginPath();
-      c.moveTo(x+32,100);
-      c.lineTo(x+32,bottom-110);
-      c.stroke();
-      this.box(x+20,bottom-125,24,35,C.brown,4);
-      c.fillStyle='#dce4dd';
-      c.strokeStyle=C.ink;
-      c.lineWidth=4;
-      c.beginPath();
-      c.moveTo(x+15,bottom-92);
-      c.lineTo(x+48,bottom-92);
-      c.lineTo(x+48,bottom-30);
-      c.quadraticCurveTo(x+45,bottom,x+15,bottom);
-      c.closePath();
-      c.fill();
-      c.stroke();
-      this.text('✦',x+25,bottom-60,22,'#fff');
-      this.text('↕',x+32,GROUND+35,30,C.gold,'center');
-    }
-    if(h.type==='pot'){
-      const age=h.trigger===null?0:w.time-h.trigger;
-      this.ellipse(x+32,GROUND,40,8,age<.72?'#e07b3988':'#30232977');
-      this.text('!',x+32,GROUND-12,26,C.orange,'center');
-      if(h.trigger!==null&&age<1.65){
-        const y=Math.min(GROUND,-100+Math.max(0,age-.72)*1000);
-        this.box(x,y-55,65,55,'#66767a',8);
-        this.box(x-8,y-57,80,8,C.cream,2);
-      }
+  drawHide(h, x) {
+    if (h.type === 'table') { this.box(x - 48, GROUND - 75, 12, 75, '#6b4a2f'); this.box(x + 36, GROUND - 75, 12, 75, '#6b4a2f'); this.box(x - 62, GROUND - 90, 124, 18, '#b77c49', 4); this.oval(x, GROUND - 94, 25, 6, P.cream); }
+    else if (h.type === 'haystack') { this.box(x - 52, GROUND - 76, 104, 76, '#b99043', 25); for (let i = -3; i <= 3; i++) this.box(x + i * 12, GROUND - 60, 3, 55, '#d8b45b'); }
+    else { for (let i = -1; i <= 1; i++) this.oval(x + i * 31, GROUND - 30 - (i === 0 ? 13 : 0), 38, 36, i ? '#596943' : '#6d7e4b'); }
+    this.text('HIDE ↓', x, GROUND + 33, 13, '#f7ead1b0', 'center');
+  }
+  drawHazard(h, x, world) {
+    const c = this.ctx, shape = world.hazardShape(h);
+    if (h.type === 'fence') {
+      for (const offset of [-25, 15]) this.box(x + offset, GROUND - 61, 13, 61, '#d3aa71', 3);
+      this.box(x - 33, GROUND - 48, 66, 10, '#e0bd8a'); this.box(x - 33, GROUND - 23, 66, 10, '#e0bd8a');
+    } else if (h.type === 'hay' || h.type === 'lowHay') {
+      this.box(x - 27, GROUND - shape.top, 54, shape.top - shape.bottom, P.gold, 8);
+      this.box(x - 14, GROUND - shape.top, 5, shape.top - shape.bottom, '#9f713b'); this.box(x + 12, GROUND - shape.top, 5, shape.top - shape.bottom, '#9f713b');
+      if (h.type === 'lowHay') this.text('↓', x, GROUND - 103, 26, P.cream, 'center');
+    } else if (h.type === 'mud') {
+      this.oval(x, GROUND - 1, 53, 10, '#4f3631'); this.oval(x - 9, GROUND - 3, 24, 4, '#8d6953');
+    } else if (h.type === 'oven') {
+      c.save(); c.shadowColor = '#ff8a31'; c.shadowBlur = 26;
+      this.box(x - 38, GROUND - 48, 76, 48, '#39343b', 7); this.box(x - 27, GROUND - 34, 54, 28, '#e65c29', 4);
+      for (let i = 0; i < 3; i++) this.oval(x - 16 + i * 16, GROUND - 17, 5, 10 + Math.sin(world.time * 8 + i) * 4, '#ffc45b');
+      c.restore(); this.oval(x, GROUND - 54, 22, 6, P.gold); this.text('HOT!', x, GROUND - 78, 16, P.cream, 'center');
+    } else if (h.type === 'knife') {
+      this.oval(x, GROUND - 2, 33, 7, '#40252b55');
+      const y = GROUND - shape.top;
+      c.strokeStyle = '#c4ad8b'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, 145); c.lineTo(x, y); c.stroke();
+      this.box(x - 8, y - 28, 16, 32, P.brown, 4);
+      c.beginPath(); c.moveTo(x - 8, y); c.lineTo(x + 22, y); c.lineTo(x + 20, y + 52); c.lineTo(x - 8, y + 76); c.closePath(); c.fillStyle = '#dce2e0'; c.fill(); c.strokeStyle = P.ink; c.lineWidth = 3; c.stroke();
+      this.text('✦', x + 10, y + 27, 24, '#ffffff', 'center'); this.text('!', x, 170, 24, P.gold, 'center');
+    } else {
+      this.oval(x, GROUND - 2, 35, 8, '#512e2966');
+      if (h.activated !== null && world.time - h.activated < 0.85) this.text('!  !  !', x, GROUND - 23, 22, P.red, 'center');
+      this.box(x - 26, GROUND - shape.top, 52, 42, '#71797b', 9); this.box(x - 33, GROUND - shape.top, 66, 7, '#b3b2a2', 3);
     }
   }
-  drawSpot(s,w){
-    const x=PLAYER_X+s.x-w.position;
-    if(x< -160||x>1400)return;
-    if(s.type==='table'){
-      this.box(x-60,GROUND-90,12,90,C.brown,2);
-      this.box(x+50,GROUND-90,12,90,C.brown,2);
-      this.box(x-75,GROUND-100,150,18,C.cream,5);
-    }
-    else if(s.type==='bush'){
-      for(let i=0;i<3;i++)this.ellipse(x-38+i*38,GROUND-25-i%2*15,38,35,C.green);
-    }
-    else{
-      this.box(x-65,GROUND-58,130,58,'#c59840',14);
-      this.box(x-40,GROUND-90,80,40,C.gold,12);
-      for(let i=0;i<5;i++)this.box(x-48+i*24,GROUND-55,4,50,'#967035',0);
-    }
-    this.text('HOLD ↓ TO HIDE',x,GROUND+46,13,C.cream,'center');
-  }
-  hud(w,best,muted){
-    this.box(24,20,1232,78,'#302329ed',16);
-    this.text('SCORE',48,46,13,C.gold);
-    this.text(String(w.score).padStart(5,'0'),48,78,28);
-    this.text('DISTANCE',213,46,13,C.gold);
-    this.text(`${Math.floor(w.distance)} / 1000 m`,213,77,25);
-    this.text('♥'.repeat(w.turkey.lives)+'♡'.repeat(3-w.turkey.lives),460,75,34,C.orange);
-    this.text(w.stage.name,685,50,20,C.gold,'center');
-    this.text('BEST '+best,685,77,14,C.cream,'center');
-    this.text('FARMER GAP',805,44,13,C.cream);
-    this.box(805,57,188,16,'#6b4a2f',8);
-    const c=this.ctx;
-    c.fillStyle=w.farmer.gap<75?C.red:C.gold;
-    c.fillRect(809,61,180*w.farmer.gap/270,8);
-    this.text(w.farmer.state,1008,72,15,C.orange);
-    this.text(w.turkey.cooldown?`DASH ${w.turkey.cooldown.toFixed(1)}`:'● DASH READY',1125,48,14,w.turkey.cooldown?C.cream:C.gold);
-    this.text(muted?'M: MUTED':'M: SOUND',1125,77,13,C.cream);
-    this.box(28,665,1224,34,'#302329dd',10);
-    this.text('SPACE / CLICK  jump     ↓ hide / duck     X / SHIFT  dash     A / D  pace     P  pause',640,688,16,C.cream,'center');
-  }
-  play(w){
-    const c=this.ctx;
-    if(w.distance>940){
-      const exitX=PLAYER_X+18000-w.position;
-      this.box(exitX-25,240,160,328,C.cream,6);
-      this.box(exitX-12,253,134,302,'#526743',3);
-      this.text('WOODS →',exitX+55,222,23,C.gold,'center');
-      this.text('FREEDOM',exitX+55,300,16,C.cream,'center');
-    }
-    for(const s of w.spots)this.drawSpot(s,w);
-    for(const h of w.hazards)this.drawHazard(h,w);
-    for(const p of w.pickups){
-      const x=PLAYER_X+p.x-w.position;
-      if(p.taken||x< -50||x>1340)continue;
-      const y=p.y+Math.sin(w.time*4+p.x)*4;
-      if(p.type==='corn'){
-        this.ellipse(x,y,8,18,C.gold);
-        c.strokeStyle='#a97a2f';
-        for(let i=-10;i<15;i+=7){
-          c.beginPath();
-          c.moveTo(x-6,y+i);
-          c.lineTo(x+6,y+i);
-          c.stroke();
-        }
-        this.ellipse(x-9,y+8,5,12,C.green);
-      }
-      else this.text(p.type==='pie'?'◒':'✦',x,y,35,C.gold,'center');
-    }
-    const f=w.farmer;
-    drawFarmer(c,f.state==='SEARCH'?PLAYER_X-85+Math.max(0,f.timer-1.5)*130:PLAYER_X-f.gap,GROUND,w.time,{
-      state:f.state,timer:f.timer
-    });
-    const p=w.turkey;
-    if(p.invincible===0||Math.floor(w.time*14)%2===0)drawTurkey(c,PLAYER_X,p.y,w.time,{
-      panic:f.gap<100,air:!p.grounded,duck:p.duck,hidden:p.hidden,squash:p.squash
-    });
-    if(p.dashTime>0){
-      c.strokeStyle=C.gold;
-      c.lineWidth=3;
-      for(let i=0;i<8;i++){
-        c.beginPath();
-        c.moveTo(PLAYER_X-130-i*12,p.y-20-i*9);
-        c.lineTo(PLAYER_X-55,p.y-20-i*9);
-        c.stroke();
-      }
-    }
-    for(const e of w.events)this.text(e.text,PLAYER_X,e.y,22,e.color,'center');
-    for(const p of w.particles)this.text('✦',p.x,p.y,16,C.gold);
-    if(w.bannerTime>0){
-      this.box(350,130,580,53,C.gold,8);
-      this.text(w.banner,640,165,25,C.ink,'center');
-    }
-    if(p.hidden)this.text(f.searched?'HE’S GONE — LET GO!':'SHHH… KEEP HOLDING ↓',640,230,24,C.gold,'center');
-  }
-  title(w){
-    const c=this.ctx;
-    this.box(45,35,242,34,C.red,4);
-    this.text('A THANKSGIVING GETAWAY',166,58,13,C.cream,'center');
-    this.text('RUN FAST. STAY OFF THE MENU.',1218,58,14,C.cream,'right');
-    c.save();
-    c.translate(640,175);
-    c.rotate(-.035);
-    c.font="900 116px 'Trebuchet MS',sans-serif";
-    c.textAlign='center';
-    c.lineWidth=15;
-    c.strokeStyle=C.ink;
-    c.strokeText('GOBBLE DASH',0,0);
-    c.fillStyle=C.gold;
-    c.fillText('GOBBLE DASH',0,0);
+  drawPickup(item, x, time) {
+    const c = this.ctx, y = GROUND - item.y + Math.sin(time * 4 + x) * 3;
+    c.save(); c.translate(x, y); c.rotate(-0.3);
+    if (item.type === 'corn') { this.oval(0, 0, 10, 20, P.gold); for (let row = -2; row <= 2; row++) for (let col = -1; col <= 1; col++) this.oval(col * 5, row * 6, 1.4, 1.7, '#b47a2b'); this.oval(-8, 12, 5, 14, '#66834b'); }
+    else if (item.type === 'feather') { this.oval(0, 0, 10, 27, '#ffe391'); this.box(-1, -17, 2, 45, P.orange); this.text('✦', 18, -18, 19, P.gold); }
+    else { c.beginPath(); c.moveTo(-20, 12); c.lineTo(18, 12); c.lineTo(10, -13); c.closePath(); c.fillStyle = P.orange; c.fill(); c.stroke(); this.oval(6, -5, 8, 6, P.cream); }
     c.restore();
-    this.text('THE GREAT TURKEY ESCAPE',640,229,28,C.cream,'center');
-    this.text("Thanksgiving is coming. Don't be dinner.",640,276,21,C.cream,'center');
-    drawFarmer(c,276,586,w.time,{
-      scale:1.35
-    });
-    drawTurkey(c,940,586+Math.sin(w.time*5)*5,w.time,{
-      scale:2.1,panic:true
-    });
-    this.box(425,326,430,216,'#302329ee',18);
-    this.text('ONE BIRD. THREE STAGES. NO SECONDS.',640,358,16,C.gold,'center');
-    this.text('SPACE / W / ↑ / CLICK     Jump',458,399,18);
-    this.text('S / ↓     Duck • hold near cover to hide',458,432,17);
-    this.text('SHIFT / X     Dash        A / D     Pace',458,465,17);
-    this.text('P   Pause        M   Sound        R   Restart',458,501,15,'#c2aaa0');
-    this.box(425,564,430,61,C.gold,12);
-    this.text('PRESS ENTER OR CLICK TO START',640,603,20,C.ink,'center');
-    this.text('FARMYARD  →  BARN  →  KITCHEN  →  FREEDOM',640,676,17,C.cream,'center');
-    this.text('GOBBLE!',1000,358+Math.sin(w.time*4)*4,27,C.gold,'center');
   }
-  end(w,best){
-    const escaped=w.result==='ESCAPED';
-    this.box(328,123,624,440,'#302329ef',22);
-    this.text(escaped?'YOU ESCAPED!':'CAUGHT!',640,203,62,escaped?C.gold:C.orange,'center');
-    this.text(escaped?'Thanksgiving is cancelled — for you.':'Dinner is served...',640,247,23,C.cream,'center');
-    this.text(escaped?'A VERY GOOD DAY TO BE A TURKEY.':'THE FARMER WOULD LIKE TO THANK YOU.',640,283,13,C.gold,'center');
-    this.text(String(w.score).padStart(5,'0'),640,359,61,C.cream,'center');
-    this.text('FINAL SCORE',640,386,14,C.gold,'center');
-    this.text(`${Math.floor(w.distance)} m     •     ${w.corn} CORN     •     BEST ${best}`,640,436,22,C.cream,'center');
-    this.box(392,477,496,57,C.gold,10);
-    this.text('PRESS R OR CLICK TO RUN AGAIN',640,513,21,C.ink,'center');
-    drawTurkey(this.ctx,190,590,w.time,{
-      scale:1.8,panic:!escaped
-    });
-    drawFarmer(this.ctx,1080,590,w.time,{
-      scale:1.65,plate:!escaped
-    });
-    if(escaped){
-      for(let i=0;i<60;i++){
-        this.ctx.fillStyle=[C.gold,C.red,C.orange][i%3];
-        this.ctx.fillRect((i*173)%1280,(i*91)%620,8,13);
-      }
-    }
+  hud(world, muted) {
+    this.box(24, 22, 1232, 88, '#30232a', 18);
+    this.text('SCORE', 49, 48, 12, '#c7b6a6'); this.text(String(world.score).padStart(4, '0'), 49, 84, 30);
+    this.text('DISTANCE', 211, 48, 12, '#c7b6a6'); this.text(`${Math.floor(world.distance)} / 1000 m`, 211, 83, 24);
+    this.text(world.stage.name, 482, 50, 15, P.gold); this.text('♥'.repeat(world.turkey.lives) + '♡'.repeat(3 - world.turkey.lives), 482, 85, 30, '#ef8867');
+    this.text('FARMER GAP', 682, 49, 12, '#c7b6a6');
+    this.box(682, 65, 218, 15, '#65454b', 7); this.box(682, 65, Math.max(4, 218 * world.farmer.gap / TUNING.maxGap), 15, world.farmer.gap < 90 ? '#ef7458' : '#a4bd76', 7);
+    this.text(world.farmer.state, 920, 79, 16, P.gold);
+    this.text(world.turkey.cooldown ? `DASH ${world.turkey.cooldown.toFixed(1)}` : 'DASH READY ●', 1080, 56, 15, world.turkey.cooldown ? '#baa89e' : P.gold);
+    this.text(muted ? 'M · SOUND OFF' : 'M · SOUND ON', 1080, 85, 12, '#c7b6a6');
+    this.box(24, 119, 1232, 5, '#503b36', 2); this.box(24, 119, Math.max(1, 1232 * world.distance / 1000), 5, P.gold, 2);
+    this.text('SPACE / TAP  Jump     A / D  Pace     P  Pause', 32, 684, 16, '#e7cfad');
+    this.box(836, 646, 176, 49, '#30232a', 12); this.text('HOLD ↓  HIDE', 924, 676, 17, P.cream, 'center');
+    this.box(1025, 646, 222, 49, '#f2b441', 12); this.text('SHIFT / X  DASH', 1136, 676, 18, P.ink, 'center');
   }
-  render(w,state,best=0,muted=false){
-    const c=this.ctx;
+  title(world) {
+    this.background(world);
+    this.box(48, 42, 1184, 614, '#30232aee', 26);
+    this.text('A THANKSGIVING GETAWAY', 640, 95, 17, P.gold, 'center');
+    const c = this.ctx; c.save(); c.translate(640, 204); c.rotate(-0.025); c.strokeStyle = '#a63d2f'; c.lineWidth = 12; c.font = '900 112px "Trebuchet MS", sans-serif'; c.textAlign = 'center'; c.strokeText('GOBBLE DASH', 0, 0); c.fillStyle = P.gold; c.fillText('GOBBLE DASH', 0, 0); c.restore();
+    this.text('The Great Turkey Escape', 640, 259, 30, P.cream, 'center');
+    this.text("Thanksgiving is coming. Don't be dinner.", 640, 310, 20, '#e9baa1', 'center');
+    c.save(); c.translate(0, -32); drawTurkey(c, { ...world.turkey, y: Math.sin(world.time * 3) * 4 }, 265, world.time, 2.1, true); drawFarmer(c, world.farmer, 1040, world.time, 1.1); c.restore();
+    this.text('1 TURKEY. 3 ROOMS. NO SECOND CHANCES.', 640, 370, 14, P.gold, 'center');
+    this.text('SPACE / W / ↑ / TAP   Jump', 640, 411, 19, P.cream, 'center');
+    this.text('S / ↓   Duck & hide     SHIFT / X   Dash', 640, 444, 19, P.cream, 'center');
+    this.text('A / D   Change pace     P   Pause     M   Sound', 640, 477, 16, '#c7b6a6', 'center');
+    this.box(407, 519, 466, 65, P.orange, 14); this.text('Press ENTER or click to start', 640, 560, 24, P.ink, 'center');
+    this.text('FARMYARD  →  BARN  →  KITCHEN  →  FREEDOM', 640, 622, 15, '#c7b6a6', 'center');
+  }
+  end(world, best) {
+    const escaped = world.result === 'ESCAPED';
+    this.background(world, escaped);
+    if (escaped) { for (let i = 0; i < 65; i++) { this.ctx.save(); this.ctx.translate((i * 173) % WIDTH, 150 + (i * 97) % 470); this.ctx.rotate(i); this.box(0, 0, 9, 5, i % 2 ? P.orange : P.gold); this.ctx.restore(); } }
+    this.box(290, 150, 700, 430, '#30232aee', 24);
+    this.text(escaped ? 'YOU ESCAPED!' : 'CAUGHT!', 640, 232, 65, escaped ? P.gold : '#ef8867', 'center');
+    this.text(escaped ? 'Thanksgiving is cancelled — for you.' : 'Dinner is served...', 640, 278, 24, P.cream, 'center');
+    this.text(String(world.score).padStart(4, '0'), 640, 357, 58, P.cream, 'center'); this.text('FINAL SCORE', 640, 382, 13, '#c7b6a6', 'center');
+    this.text(`${Math.floor(world.distance)} m travelled   /   ${world.corn} corn collected`, 640, 430, 22, P.gold, 'center');
+    this.text(`BEST SCORE  ${best}`, 640, 467, 18, P.cream, 'center');
+    this.box(369, 499, 542, 55, P.orange, 12); this.text('Press R or click to run again', 640, 534, 22, P.ink, 'center');
+    drawTurkey(this.ctx, { ...world.turkey, invincible: 0 }, 180, world.time, 1.8, !escaped);
+    if (!escaped) drawFarmer(this.ctx, world.farmer, 1107, world.time, 1.65, true);
+  }
+  render(world, state, best = 0, muted = false) {
+    const c = this.ctx; c.clearRect(0, 0, WIDTH, HEIGHT);
+    if (state === 'TITLE') { this.title(world); return; }
+    if (state === 'OVER') { this.end(world, best); return; }
     c.save();
-    if(w.shake>0)c.translate(Math.sin(w.time*90)*7,Math.cos(w.time*73)*5);
-    this.background(w,w.result==='ESCAPED');
-    if(state==='TITLE')this.title(w);
-    else if(state==='OVER')this.end(w,best);
-    else{
-      this.play(w);
-      this.hud(w,best,muted);
-      if(state==='PAUSED'){
-        c.fillStyle='#302329bb';
-        c.fillRect(0,0,WIDTH,HEIGHT);
-        this.text('TAKING A BREATHER',640,330,52,C.gold,'center');
-        this.text('Press P to resume your great escape',640,385,23,C.cream,'center');
-      }
-    }
-    c.restore();
+    if (world.shake) c.translate(Math.sin(world.time * 90) * world.shake * 15, Math.cos(world.time * 110) * world.shake * 10);
+    this.background(world);
+    const screenX = x => x - world.turkey.x + 350;
+    for (const hide of world.hides) { const x = screenX(hide.x); if (x > -100 && x < 1400) this.drawHide(hide, x); }
+    drawFarmer(c, world.farmer, 350 - world.farmer.gap, world.time);
+    for (const h of world.hazards) { const x = screenX(h.x); if (x > -100 && x < 1400) this.drawHazard(h, x, world); }
+    for (const item of world.pickups) { const x = screenX(item.x); if (!item.taken && x > -40 && x < 1320) this.drawPickup(item, x, world.time); }
+    this.oval(350, GROUND - 1, 34, 7, '#30232a44');
+    drawTurkey(c, world.turkey, 350, world.time, 1, world.farmer.gap < 100);
+    if (world.turkey.hidden) this.text(world.farmer.searchPassed ? 'HE PASSED! GO!' : 'SHHH… KEEP HOLDING ↓', 350, GROUND - 118, 17, P.cream, 'center');
+    if (world.turkey.dashTime) for (let i = 0; i < 8; i++) this.box(225 - i * 27, GROUND - 20 - i * 9, 25, 2, P.cream);
+    for (const p of world.particles) this.oval(screenX(p.x), GROUND - p.y, 3, 5, p.color);
+    c.restore(); this.hud(world, muted);
+    if (world.bannerTime) { this.box(463, 150, 354, 57, '#30232ae8', 12); this.text(world.banner, 640, 188, 26, P.gold, 'center'); }
+    if (state === 'PAUSED') { this.box(365, 270, 550, 150, '#30232af5', 20); this.text('TAKE A BREATHER', 640, 332, 34, P.gold, 'center'); this.text('Press P to keep running', 640, 378, 22, P.cream, 'center'); }
   }
 }

@@ -1,82 +1,50 @@
 export class SoundEngine {
-  constructor(){
-    this.muted=false;
-    this.beat=0;
-  }
-  init(){
-    if(!this.ctx){
-      const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;
-      if(!Audio)return;
-      this.ctx=new Audio();
-      this.master=this.ctx.createGain();
-      this.master.gain.value=.18;
-      this.master.connect(this.ctx.destination);
+  constructor() { this.context = null; this.muted = false; this.timer = null; this.note = 0; }
+  init() {
+    if (!this.context) {
+      const Context = window.AudioContext || window.webkitAudioContext;
+      if (!Context) return;
+      this.context = new Context(); this.gain = this.context.createGain();
+      this.gain.gain.value = this.muted ? 0 : 0.2; this.gain.connect(this.context.destination);
     }
-    this.ctx.resume();
+    if (this.context.state === 'suspended') this.context.resume().catch(() => {});
+    this.startMusic();
   }
-  tone(freq,duration=.15,type='sine',slide=0,delay=0,volume=.5){
-    if(!this.ctx||this.muted)return;
-    const t=this.ctx.currentTime+delay,o=this.ctx.createOscillator(),g=this.ctx.createGain();
-    o.type=type;
-    o.frequency.setValueAtTime(freq,t);
-    o.frequency.exponentialRampToValueAtTime(Math.max(30,freq+slide),t+duration);
-    g.gain.setValueAtTime(volume,t);
-    g.gain.exponentialRampToValueAtTime(.001,t+duration);
-    o.connect(g).connect(this.master);
-    o.start(t);
-    o.stop(t+duration);
+  tone(frequency, duration = 0.15, type = 'sine', end = frequency, delay = 0, volume = 0.4) {
+    if (!this.context || this.muted) return;
+    const now = this.context.currentTime + delay;
+    const oscillator = this.context.createOscillator(), envelope = this.context.createGain();
+    oscillator.type = type; oscillator.frequency.setValueAtTime(frequency, now);
+    oscillator.frequency.exponentialRampToValueAtTime(Math.max(20, end), now + duration);
+    envelope.gain.setValueAtTime(0.001, now); envelope.gain.linearRampToValueAtTime(volume, now + 0.01);
+    envelope.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    oscillator.connect(envelope); envelope.connect(this.gain); oscillator.start(now); oscillator.stop(now + duration + 0.02);
   }
-  playGobble(){
-    for(let i=0;i<6;i++)this.tone(160+i%2*110,.09,'triangle',-70,i*.065);
+  playGobble() { for (let i = 0; i < 6; i++) this.tone(i % 2 ? 180 : 105, 0.075, 'triangle', 85, i * 0.07); }
+  playJump() { this.tone(260, 0.19, 'square', 630, 0, 0.15); }
+  playPickup() { this.tone(660, 0.1, 'sine', 880); this.tone(990, 0.13, 'sine', 1320, 0.08); }
+  playDash() {
+    if (!this.context || this.muted) return;
+    const buffer = this.context.createBuffer(1, this.context.sampleRate * 0.3, this.context.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+    const source = this.context.createBufferSource(), filter = this.context.createBiquadFilter();
+    source.buffer = buffer; filter.type = 'lowpass'; filter.frequency.value = 1300;
+    source.connect(filter); filter.connect(this.gain); source.start();
   }
-  playJump(){
-    this.tone(240,.2,'square',450,0,.2);
+  playThud() { this.tone(110, 0.13, 'triangle', 35); }
+  playSwish() { this.tone(900, 0.18, 'triangle', 120, 0, 0.1); }
+  playYell() { this.tone(170, 0.28, 'sawtooth', 85, 0, 0.25); }
+  playCaught() { this.stopMusic(); [330, 277, 220, 110].forEach((f, i) => this.tone(f, 0.35, 'triangle', f * 0.8, i * 0.2)); }
+  playEscape() { this.stopMusic(); [262, 330, 392, 523, 659, 784].forEach((f, i) => this.tone(f, 0.3, 'triangle', f, i * 0.13)); }
+  startMusic() {
+    if (this.timer || !this.context) return;
+    this.timer = setInterval(() => {
+      const bass = [131, 131, 175, 196], melody = [523, 659, 587, 392, 440, 523, 392, 330];
+      this.tone(bass[Math.floor(this.note / 2) % 4], 0.2, 'triangle', undefined, 0, 0.12);
+      this.tone(melody[this.note % 8], 0.12, 'sine', undefined, 0.05, 0.09); this.note++;
+    }, 310);
   }
-  playPickup(){
-    this.tone(780,.12,'sine',400);
-    this.tone(1200,.12,'sine',200,.08);
-  }
-  noise(duration,cutoff){
-    if(!this.ctx||this.muted)return;
-    const b=this.ctx.createBuffer(1,this.ctx.sampleRate*duration,this.ctx.sampleRate),a=b.getChannelData(0);
-    for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*(1-i/a.length);
-    const s=this.ctx.createBufferSource(),f=this.ctx.createBiquadFilter();
-    s.buffer=b;
-    f.type='lowpass';
-    f.frequency.value=cutoff;
-    s.connect(f).connect(this.master);
-    s.start();
-  }
-  playDash(){
-    this.noise(.3,1800);
-  }
-  playThud(){
-    this.tone(90,.12,'triangle',-50);
-  }
-  playSwish(){
-    this.noise(.13,3000);
-  }
-  playYell(){
-    this.tone(150,.3,'sawtooth',-60,0,.3);
-  }
-  playCaught(){
-    [320,260,190,90].forEach((f,i)=>this.tone(f,.35,'triangle',-20,i*.17));
-  }
-  playEscape(){
-    [262,330,392,523,659,784].forEach((f,i)=>this.tone(f,.3,'triangle',0,i*.13));
-  }
-  startMusic(){
-    if(this.timer)return;
-    this.timer=setInterval(()=>{
-      const notes=[262,330,392,330,440,392,330,294];this.tone(notes[this.beat%8],.18,'triangle',0,0,.16);if(this.beat%2===0)this.tone(this.beat%8<4?131:98,.25,'sine',0,0,.25);this.beat++;
-    },240);
-  }
-  stopMusic(){
-    clearInterval(this.timer);
-    this.timer=null;
-  }
-  setMuted(value){
-    this.muted=value;
-    if(this.master)this.master.gain.value=value?0:.18;
-  }
+  stopMusic() { clearInterval(this.timer); this.timer = null; }
+  setMuted(value) { this.muted = value; if (this.gain) this.gain.gain.value = value ? 0 : 0.2; }
 }

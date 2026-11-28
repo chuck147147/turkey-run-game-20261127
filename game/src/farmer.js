@@ -1,148 +1,59 @@
-import {
-  PALETTE as C,TUNING
-}
-from './config.js';
-import {
-  clamp
-}
-from './random.js';
+import { GROUND, PALETTE as P, TUNING as T, clamp } from './config.js';
 export class Farmer {
-  constructor(){
-    this.gap=220;
-    this.state='CHASE';
-    this.timer=0;
-    this.recovery=0;
-    this.searched=false;
-  }
-  update(dt,world){
-    const p=world.turkey;
-    this.recovery=Math.max(0,this.recovery-dt);
-    if(p.hidden){
-      if(this.state!=='SEARCH'){
-        this.state='SEARCH';
-        this.timer=0;
-        this.searched=false;
-        world.popup('SHHH… HOLD DOWN',C.cream);
-      }
-      this.timer+=dt;
-      if(this.timer>1.5){
-        this.searched=true;
-        this.gap=Math.min(270,this.gap+90*dt);
+  constructor() { this.gap = T.startGap; this.state = 'CHASE'; this.timer = 0; this.searchPassed = false; this.lunges = 0; this.catches = 0; }
+  update(dt, world) {
+    const bird = world.turkey;
+    if (bird.hidden) {
+      if (this.state !== 'SEARCH') { this.state = 'SEARCH'; this.timer = 0; this.searchPassed = false; }
+      this.timer += dt;
+      if (this.timer > 1.6) { this.searchPassed = true; this.gap = Math.min(T.maxGap, this.gap + dt * 125); }
+      return;
+    }
+    if (this.state === 'SEARCH') {
+      if (!this.searchPassed) this.gap = Math.min(this.gap, 48);
+      this.state = 'CHASE'; this.timer = 0;
+    }
+    if (this.state === 'LUNGE') {
+      this.timer += dt;
+      if (this.timer > 0.38) {
+        if (bird.y > 38 || bird.dashTime > 0) { world.bonus(5, 'CLOSE ONE!'); this.gap = 140; }
+        else { this.catches++; world.hurt('farmer'); this.gap = 100; }
+        this.state = 'CHASE'; this.timer = 0;
       }
       return;
     }
-    if(this.state==='SEARCH'){
-      this.gap=this.searched?260:Math.max(28,this.gap-100);
-      this.state='CHASE';
-      this.recovery=this.searched?2:0;
-    }
-    if(this.state==='LUNGE'){
-      this.timer+=dt;
-      if(this.timer>=.48){
-        if(p.y<world.ground-65||p.dashTime>0){
-          this.gap=150;
-          world.bonus+=5;
-          world.popup('CLOSE ONE! +5',C.gold);
-        }
-        else{
-          world.hit('NETTED!');
-          this.gap=115;
-        }
-        this.state='CHASE';
-        this.recovery=1.2;
-      }
-      return;
-    }
-    this.gap+=dt*((p.dashTime>0?115:0)+(p.y<world.ground-65?12:0)+(world.move||0)*7-6-world.distance*.004-(world.mud>0?45:0));
-    this.gap=clamp(this.gap,18,TUNING.maxGap);
-    if(this.gap<48&&this.recovery===0){
-      this.state='LUNGE';
-      this.timer=0;
-      world.sound?.playYell();
-      world.popup('NET INCOMING — JUMP!',C.orange);
-    }
+    const base = T.baseSpeed + Math.floor(world.distance / 100) * T.waveSpeed;
+    this.gap = clamp(this.gap + (bird.speed - base - 1.8 - world.distance * 0.003) * dt, 0, T.maxGap);
+    if (this.gap < 48) { this.state = 'LUNGE'; this.timer = 0; this.lunges++; world.emit('yell'); }
   }
+  cleanJump() { this.gap = Math.min(T.maxGap, this.gap + 17); }
 }
-export function drawFarmer(ctx,x,y,t,{
-  scale=1,state='CHASE',timer=0,plate=false
-}
-={
-}){
-  ctx.save();
-  ctx.translate(x,y);
-  ctx.scale(scale,scale);
-  ctx.lineCap='round';
-  ctx.lineJoin='round';
-  ctx.lineWidth=5;
-  ctx.strokeStyle=C.ink;
-  const rect=(x,y,w,h,c)=>{
-    ctx.fillStyle=c;
-    ctx.fillRect(x,y,w,h);
-    ctx.strokeRect(x,y,w,h);
-  };
-  const oval=(x,y,rx,ry,c)=>{
-    ctx.beginPath();
-    ctx.ellipse(x,y,rx,ry,0,0,7);
-    ctx.fillStyle=c;
-    ctx.fill();
-    ctx.stroke();
-  };
-  for(let i=0;i<2;i++){
-    const swing=state==='SEARCH'?0:Math.sin(t*13+i*3.14)*13;
-    rect(-20+i*28+swing,-46,20,39,'#435e67');
-    oval(-8+i*28+swing,-5,19,8,C.ink);
+export function drawFarmer(ctx, farmer, x, time, scale = 1, plate = false) {
+  ctx.save(); ctx.translate(x, GROUND); ctx.scale(scale, scale);
+  if (farmer.state === 'LUNGE') ctx.rotate(0.22);
+  ctx.strokeStyle = P.ink; ctx.lineWidth = 4; ctx.lineJoin = 'round';
+  const box = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); ctx.strokeRect(x, y, w, h); };
+  const oval = (x, y, rx, ry, color) => { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill(); ctx.stroke(); };
+  const run = farmer.state === 'SEARCH' ? 0 : Math.sin(time * 12) * 12;
+  box(-22 + run, -42, 19, 35, '#43515c'); box(5 - run, -42, 19, 35, '#43515c');
+  box(-23 + run, -14, 29, 13, P.ink); box(4 - run, -14, 30, 13, P.ink);
+  oval(0, -91, 34, 43, P.red); box(-23, -91, 46, 54, '#536d79');
+  box(-19, -123, 8, 43, '#536d79'); box(12, -123, 8, 43, '#536d79');
+  oval(0, -146, 24, 27, '#e9b681'); oval(20, -145, 10, 8, '#e9b681');
+  box(-25, -183, 46, 25, P.gold); oval(-2, -160, 42, 7, P.gold);
+  ctx.beginPath(); ctx.moveTo(0, -151); ctx.lineTo(15, -147); ctx.stroke();
+  oval(12, -140, 2, 3, P.ink);
+  ctx.beginPath(); ctx.moveTo(27, -111); ctx.lineTo(48, -120 + Math.sin(time * 5) * 5); ctx.lineTo(57, -139); ctx.stroke();
+  oval(57, -140, 9, 10, '#e9b681');
+  if (plate) oval(67, -114, 43, 9, P.cream);
+  else {
+    ctx.beginPath(); ctx.moveTo(55, -138); ctx.lineTo(93, -210); ctx.stroke();
+    oval(101, -224, 27, 36, '#e4d7b966');
+    ctx.lineWidth = 1; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(80, -224 + i * 9); ctx.lineTo(122, -224 + i * 9); ctx.stroke(); }
   }
-  rect(-29,-110,61,67,C.red);
-  rect(-23,-79,49,39,'#527785');
-  rect(-21,-108,10,40,'#527785');
-  rect(15,-108,10,40,'#527785');
-  oval(2,-134,27,29,'#e5b07b');
-  rect(-28,-168,59,18,C.gold);
-  oval(2,-150,45,7,C.gold);
-  ctx.beginPath();
-  ctx.moveTo(-15,-142);
-  ctx.lineTo(-4,-138);
-  ctx.moveTo(9,-138);
-  ctx.lineTo(21,-143);
-  ctx.stroke();
-  oval(-6,-131,2,3,C.ink);
-  oval(15,-131,2,3,C.ink);
-  ctx.beginPath();
-  ctx.moveTo(26,-96);
-  ctx.lineTo(49,-112-Math.sin(t*5)*5);
-  ctx.lineTo(61,-100);
-  ctx.stroke();
-  if(plate){
-    oval(65,-91,42,10,C.cream);
-  }
-  else{
-    ctx.beginPath();
-    ctx.moveTo(57,-95);
-    ctx.lineTo(101+(state==='LUNGE'?timer*110:0),-180);
-    ctx.stroke();
-    ctx.save();
-    ctx.translate(110+(state==='LUNGE'?timer*110:0),-187);
-    ctx.rotate(.4);
-    oval(0,0,34,43,'#f7ead144');
-    ctx.lineWidth=1.5;
-    for(let i=-20;i<=20;i+=10){
-      ctx.beginPath();
-      ctx.moveTo(i,-30);
-      ctx.lineTo(i,30);
-      ctx.moveTo(-25,i);
-      ctx.lineTo(25,i);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-  ctx.fillStyle=C.cream;
-  ctx.beginPath();
-  ctx.roundRect(-27,-220,74,36,12);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle=C.ink;
-  ctx.font='bold 21px sans-serif';
-  ctx.textAlign='center';
-  ctx.fillText(state==='SEARCH'?'?':state==='LUNGE'?'GOBBLE!':'!',10,-195);
+  ctx.fillStyle = P.cream; ctx.strokeStyle = P.ink; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.roundRect(-31, -239, 62, 37, 12); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = P.ink; ctx.font = 'bold 19px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(farmer.state === 'SEARCH' ? '?' : farmer.state === 'LUNGE' ? 'GOBBLE!' : '!', 0, -214, 56);
   ctx.restore();
 }

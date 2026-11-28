@@ -1,11 +1,11 @@
-export function mulberry32(seed){
-  return function(){
-    let t=seed+=0x6D2B79F5;
-    t=Math.imul(t^t>>>15,t|1);
-    t^=t+Math.imul(t^t>>>7,t|61);
-    return((t^t>>>14)>>>0)/4294967296;
+export function mulberry32(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state += 0x6d2b79f5;
+    let n = Math.imul(state ^ state >>> 15, 1 | state);
+    n ^= n + Math.imul(n ^ n >>> 7, 61 | n);
+    return ((n ^ n >>> 14) >>> 0) / 4294967296;
   };
 }
-export const range=(rng,a,b)=>a+rng()*(b-a);
-export const choose=(rng,items)=>items[Math.floor(rng()*items.length)];
-export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+export const between = (random, low, high) => low + random() * (high - low);
+export const choose = (random, items) => items[Math.floor(random() * items.length)];
