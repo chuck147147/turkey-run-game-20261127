@@ -1,0 +1,128 @@
+const images = new Map();
+const flipped = new Map();
+const fallbackBox = { x: 37 / 1024, y: 102 / 1024, w: 942 / 1024, h: 823 / 1024 };
+
+export const art = {
+  ready: name => images.has(name),
+  img: name => images.get(name),
+  turkey: null,
+  turkeyBox: null,
+};
+
+function canvasFor(w, h) {
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  return canvas;
+}
+
+function keyImage(img) {
+  const w = img.naturalWidth, h = img.naturalHeight, count = w * h;
+  const canvas = canvasFor(w, h), ctx = canvas.getContext('2d');
+  ctx.drawImage(img, 0, 0);
+  const pixels = ctx.getImageData(0, 0, w, h), data = pixels.data;
+  const dark = new Uint8Array(count), seen = new Uint8Array(count);
+  const background = new Uint8Array(count), queue = new Int32Array(count);
+  for (let i = 0; i < count; i++) dark[i] = Math.max(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]) <= 16;
+  function flood(start, border) {
+    if (!dark[start] || seen[start]) return;
+    let head = 0, tail = 1, maxSum = 0, spreadSum = 0;
+    queue[0] = start; seen[start] = 1;
+    const visit = i => {
+      if (dark[i] && !seen[i]) { seen[i] = 1; queue[tail++] = i; }
+    };
+    while (head < tail) {
+      const i = queue[head++], x = i % w, p = i * 4;
+      const max = Math.max(data[p], data[p + 1], data[p + 2]);
+      maxSum += max; spreadSum += max - Math.min(data[p], data[p + 1], data[p + 2]);
+      if (x > 0) visit(i - 1);
+      if (x < w - 1) visit(i + 1);
+      if (i >= w) visit(i - w);
+      if (i < count - w) visit(i + w);
+    }
+    if (border || (maxSum / tail <= 2.5 && spreadSum / tail <= 2)) {
+      for (let i = 0; i < tail; i++) background[queue[i]] = 1;
+    }
+  }
+  for (let x = 0; x < w; x++) { flood(x, true); flood((h - 1) * w + x, true); }
+  for (let y = 0; y < h; y++) { flood(y * w, true); flood(y * w + w - 1, true); }
+  for (let i = 0; i < count; i++) flood(i, false);
+  let alpha = new Uint8ClampedArray(count);
+  for (let i = 0; i < count; i++) alpha[i] = background[i] ? 0 : 255;
+  for (let pass = 0; pass < 2; pass++) {
+    const blurred = new Uint8ClampedArray(count);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let sum = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const sx = Math.max(0, Math.min(w - 1, x + dx));
+        const sy = Math.max(0, Math.min(h - 1, y + dy));
+        sum += alpha[sy * w + sx];
+      }
+      blurred[y * w + x] = sum / 9;
+    }
+    alpha = blurred;
+  }
+  let left = w, top = h, right = -1, bottom = -1;
+  for (let i = 0; i < count; i++) {
+    const a = alpha[i], p = i * 4;
+    data[p + 3] = a;
+    if (a > 0) {
+      const x = i % w, y = Math.floor(i / w);
+      left = Math.min(left, x); right = Math.max(right, x);
+      top = Math.min(top, y); bottom = Math.max(bottom, y);
+      if (a < 255) for (let channel = 0; channel < 3; channel++) data[p + channel] = Math.min(255, data[p + channel] * 255 / a);
+    }
+  }
+  if (right < left) throw new Error('Empty keyed sprite');
+  ctx.putImageData(pixels, 0, 0);
+  canvas.alphaBox = { x: left / w, y: top / h, w: (right - left + 1) / w, h: (bottom - top + 1) / h };
+  return canvas;
+}
+
+function load(name, file, onload, onerror = () => {}) {
+  const img = new Image();
+  img.onload = () => {
+    try { onload(img); } catch { onerror(); }
+  };
+  img.onerror = onerror;
+  img.src = new URL(`../assets/${file}`, import.meta.url).href;
+}
+
+for (const name of ['farmyard', 'barn', 'kitchen', 'woods']) {
+  load(name, `plate-${name}.jpg`, img => {
+    const mirror = canvasFor(img.naturalWidth, img.naturalHeight), ctx = mirror.getContext('2d');
+    ctx.translate(mirror.width, 0); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0);
+    flipped.set(name, mirror); images.set(name, img);
+  });
+}
+load('cover', 'cover.jpg', img => images.set('cover', img));
+function fallbackTurkey() {
+  load('turkey', 'turkey-keyed.webp', img => {
+    art.turkey = img; art.turkeyBox = fallbackBox; images.set('turkey', img);
+  }, () => { art.turkey = null; art.turkeyBox = null; images.delete('turkey'); });
+}
+load('turkey', 'turkey.webp', img => {
+  const keyed = keyImage(img);
+  art.turkey = keyed; art.turkeyBox = keyed.alphaBox; images.set('turkey', keyed);
+}, fallbackTurkey);
+
+export function drawPlate(ctx, name, scrollX, W, H) {
+  if (!art.ready(name) || !flipped.has(name)) return false;
+  const img = art.img(name), scale = H * 1.07 / img.naturalHeight;
+  const tileW = img.naturalWidth * scale, tileH = img.naturalHeight * scale;
+  const offset = -((scrollX * 0.05) % tileW), first = Math.floor(scrollX * 0.05 / tileW) - 1;
+  try {
+    let tile = first;
+    for (let x = offset - tileW; x < W; x += tileW, tile++) {
+      ctx.drawImage(tile % 2 ? flipped.get(name) : img, x, H - tileH, tileW, tileH);
+    }
+    return true;
+  } catch { images.delete(name); return false; }
+}
+
+export function drawCover(ctx, W, H) {
+  if (!art.ready('cover')) return false;
+  const img = art.img('cover'), scale = Math.max(W / img.naturalWidth, H / img.naturalHeight);
+  const w = img.naturalWidth * scale, h = img.naturalHeight * scale;
+  try { ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h); return true; }
+  catch { images.delete('cover'); return false; }
+}
