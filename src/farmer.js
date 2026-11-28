@@ -1,4 +1,5 @@
 import { GROUND, PALETTE as P, TUNING as T, clamp } from './config.js';
+import { art } from './art.js';
 export class Farmer {
   constructor() { this.gap = T.startGap; this.state = 'CHASE'; this.timer = 0; this.searchPassed = false; this.lunges = 0; this.catches = 0; }
   update(dt, world) {
@@ -31,6 +32,21 @@ export class Farmer {
 export function drawFarmer(ctx, farmer, x, time, scale = 1, plate = false) {
   ctx.save(); ctx.translate(x, GROUND); ctx.scale(scale, scale);
   if (farmer.state === 'LUNGE') ctx.rotate(0.22);
+  if (art.farmer) {
+    try {
+      if (farmer.state === 'CHASE') { ctx.translate(0, Math.sin(time * 12) * 2.5); ctx.rotate(0.03); }
+      const img = art.farmer, box = art.farmerBox;
+      const width = img.naturalWidth || img.width, height = img.naturalHeight || img.height;
+      const sx = box.x * width, sy = box.y * height, sw = box.w * width, sh = box.h * height;
+      const dh = 196, dw = dh * sw / sh;
+      ctx.drawImage(img, sx, sy, sw, sh, -dw * 0.44, -dh, dw, dh);
+      ctx.fillStyle = P.cream; ctx.strokeStyle = P.ink; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect(-31, -239, 62, 37, 12); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = P.ink; ctx.font = 'bold 19px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(farmer.state === 'SEARCH' ? '?' : farmer.state === 'LUNGE' ? 'GOBBLE!' : '!', 0, -214, 56);
+      ctx.restore(); return;
+    } catch { art.farmer = null; }
+  }
   ctx.strokeStyle = P.ink; ctx.lineWidth = 4; ctx.lineJoin = 'round';
   const box = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); ctx.strokeRect(x, y, w, h); };
   const oval = (x, y, rx, ry, color) => { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill(); ctx.stroke(); };

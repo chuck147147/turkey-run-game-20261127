@@ -1,12 +1,15 @@
 const images = new Map();
 const flipped = new Map();
 const fallbackBox = { x: 37 / 1024, y: 102 / 1024, w: 942 / 1024, h: 823 / 1024 };
+const farmerFallbackBox = { x: 0, y: 399 / 2048, w: 1, h: 1252 / 2048 };
 
 export const art = {
   ready: name => images.has(name),
   img: name => images.get(name),
   turkey: null,
   turkeyBox: null,
+  farmer: null,
+  farmerBox: null,
 };
 
 function canvasFor(w, h) {
@@ -104,6 +107,15 @@ load('turkey', 'turkey.webp', img => {
   const keyed = keyImage(img);
   art.turkey = keyed; art.turkeyBox = keyed.alphaBox; images.set('turkey', keyed);
 }, fallbackTurkey);
+function fallbackFarmer() {
+  load('farmer', 'farmer-keyed.webp', img => {
+    art.farmer = img; art.farmerBox = farmerFallbackBox; images.set('farmer', img);
+  }, () => { art.farmer = null; art.farmerBox = null; images.delete('farmer'); });
+}
+load('farmer', 'farmer.webp', img => {
+  const keyed = keyImage(img);
+  art.farmer = keyed; art.farmerBox = keyed.alphaBox; images.set('farmer', keyed);
+}, fallbackFarmer);
 
 export function drawPlate(ctx, name, scrollX, W, H) {
   if (!art.ready(name) || !flipped.has(name)) return false;
